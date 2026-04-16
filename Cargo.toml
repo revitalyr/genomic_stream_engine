@@ -14,9 +14,8 @@ required-features = ["cpp-ffi"]
 
 [dependencies]
 
-# CMake dependency removed - C++ library built separately
-# [build-dependencies]
-# cmake = "0.1"
+[build-dependencies]
+cmake = "0.1"
 
 [features]
 default = []

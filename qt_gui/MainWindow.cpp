@@ -1,20 +1,33 @@
 #include "MainWindow.h"
 #include <QHeaderView>
 #include <QTableWidgetItem>
+#include <iostream>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), engine(nullptr), engineInitialized(false) {
-    
-    setupUI();
-    connectSignals();
-    
-    // Initialize engine with k-mer size 5
-    engine = new GenomicEngine(5);
-    if (engine) {
-        engineInitialized = true;
-        logOutput->append("✓ Engine initialized successfully with k=5");
-    } else {
-        logOutput->append("✗ Failed to initialize engine");
+
+    try {
+        setupUI();
+        connectSignals();
+
+        // Initialize engine with k-mer size 5
+        engine = new GenomicEngine(5);
+        if (engine) {
+            engineInitialized = true;
+            logOutput->append("✓ Engine initialized successfully with k=5");
+        } else {
+            logOutput->append("✗ Failed to initialize engine");
+        }
+    } catch (const std::exception& e) {
+        std::cerr << "MainWindow constructor exception: " << e.what() << std::endl;
+        if (logOutput) {
+            logOutput->append(QString("✗ Exception in constructor: %1").arg(e.what()));
+        }
+    } catch (...) {
+        std::cerr << "MainWindow constructor unknown exception" << std::endl;
+        if (logOutput) {
+            logOutput->append("✗ Unknown exception in constructor");
+        }
     }
 }
 

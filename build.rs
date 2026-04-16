@@ -1,12 +1,8 @@
-// Temporarily disabled C++ build to allow Rust tests to run
-// use cmake::Config;
-
 fn main() {
-    // Skip C++ build for now - tests will be run separately
-    // Only rebuild if C++ source changes
+    // Link to the manually built C++ library (DLL)
+    println!("cargo:rustc-link-search=native=cpp_plugins/build/build");
+    println!("cargo:rustc-link-lib=dylib=genomic_engine");
     println!("cargo:rerun-if-changed=cpp_plugins/include");
     println!("cargo:rerun-if-changed=cpp_plugins/src");
-    
-    // Don't link C++ library during tests
-    // The actual application will need the C++ library built separately
+    println!("cargo:rerun-if-changed=cpp_plugins/build/build/genomic_engine.dll");
 }

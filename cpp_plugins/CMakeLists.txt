@@ -7,9 +7,15 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Compiler flags for modern C++ and performance
 if(MSVC)
-    add_compile_options(/W4 /O2 /std:c++23)
+    add_compile_options(/W4 /std:c++23)
+    if(CMAKE_BUILD_TYPE STREQUAL "Release")
+        add_compile_options(/O2)
+    endif()
 else()
-    add_compile_options(-Wall -Wextra -O3 -march=native)
+    add_compile_options(-Wall -Wextra)
+    if(CMAKE_BUILD_TYPE STREQUAL "Release")
+        add_compile_options(-O3 -march=native)
+    endif()
 endif()
 
 # Include directories
@@ -28,8 +34,9 @@ add_library(genomic_engine SHARED ${SOURCES})
 
 # Set output directory
 set_target_properties(genomic_engine PROPERTIES
-    LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../target/debug
-    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../target/debug
+    LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/build
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/build
+    ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/build
 )
 
 # Platform-specific library naming
@@ -39,6 +46,8 @@ if(WIN32)
         PREFIX ""
         SUFFIX ".dll"
     )
+    # Export symbols for DLL
+    target_compile_definitions(genomic_engine PRIVATE GENOMIC_ENGINE_EXPORTS)
 elseif(APPLE)
     set_target_properties(genomic_engine PROPERTIES
         OUTPUT_NAME "genomic_engine"
@@ -52,3 +61,10 @@ else()
         SUFFIX ".so"
     )
 endif()
+
+# Install targets
+install(TARGETS genomic_engine
+    ARCHIVE DESTINATION lib
+    LIBRARY DESTINATION lib
+    RUNTIME DESTINATION bin
+)

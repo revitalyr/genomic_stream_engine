@@ -115,6 +115,31 @@ genomic_stream_engine/
 - CMake 3.20+
 - Qt6 (for GUI demo only)
 
+### Qt6 Installation
+
+Qt6 can be installed using the aqtinstall tool:
+
+```bash
+pip install aqtinstall
+aqt list-qt windows desktop --arch 6.7.0
+aqt install-qt windows desktop 6.7.0 win64_msvc2019_64 -O <installation_path>
+```
+
+For example, to install to `D:\work\Qt`:
+```bash
+aqt install-qt windows desktop 6.7.0 win64_msvc2019_64 -O D:\work\Qt
+```
+
+After installation, add the Qt bin directory to PATH:
+```cmd
+set PATH=%PATH%;D:\work\Qt\6.7.0\msvc2019_64\bin
+```
+
+Or in PowerShell:
+```powershell
+$env:PATH += ";D:\work\Qt\6.7.0\msvc2019_64\bin"
+```
+
 ### Build Process
 
 **Automated build (Windows):**

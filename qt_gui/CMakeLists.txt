@@ -48,7 +48,8 @@ else()
     target_compile_options(genomic_engine_qt6 PRIVATE -Wall -Wextra -std=c++23)
 endif()
 
-# Set output directory
+# Set output directory based on build type
 set_target_properties(genomic_engine_qt6 PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../target/debug
+    RUNTIME_OUTPUT_DIRECTORY_DEBUG ${CMAKE_CURRENT_SOURCE_DIR}/../target/debug
+    RUNTIME_OUTPUT_DIRECTORY_RELEASE ${CMAKE_CURRENT_SOURCE_DIR}/../target/release
 )
