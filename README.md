@@ -1,193 +1,182 @@
 # GenomicStreamEngine
 
-High-performance in-memory genomic data processing engine with Rust frontend and C++23 plugins.
+In-memory genomic data processing engine with Rust frontend and C++23 plugin backend.
 
-## Architecture
+## System Architecture
 
-This project uses a hybrid architecture:
-- **Rust Frontend**: Provides a modern, safe interface for users
-- **C++23 Plugins**: High-performance implementations for genomic data processing
+The system implements a hybrid architecture separating interface from computational core:
 
-## Features
+- **Frontend (Rust)**: User interface and orchestration layer
+- **Backend (C++23)**: High-performance computational plugins
+- **Interface**: C FFI layer enabling cross-language communication
 
-- **FASTQ Parser**: Efficient parsing of genomic sequence data
-- **K-mer Index**: Fast indexing using k-mers (configurable size)
-- **Search API**: Ultra-fast pattern matching
-- **Performance Optimizations**:
-  - SIMD support (AVX2 ready)
-  - Pre-allocated buffers
-  - Cache-friendly data structures
-  - Minimal allocations in hot path
+## Core Functionality
+
+### FASTQ Parsing
+
+The FASTQ parser implements a streaming line-by-line parser with the following characteristics:
+
+- **Input format**: Standard FASTQ with four-line records (identifier, sequence, separator, quality)
+- **Data structures**: `Read` struct containing `id` (string), `sequence` (string), `quality` (string)
+- **Error handling**: Exception-based error propagation for file I/O failures
+- **Memory management**: Uses `std::string` for dynamic allocation; no pre-allocation strategy implemented
+
+### K-mer Indexing
+
+The k-mer index implements a hash-based indexing structure:
+
+- **K-mer definition**: Substrings of fixed length k (configurable, typically k=5..15)
+- **Data structure**: `std::unordered_map<std::string, std::vector<Match>>` mapping k-mers to match positions
+- **Match representation**: `Match` struct containing `read_id` (uint64_t) and `position` (uint64_t)
+- **Indexing algorithm**: For each read, extract all k-mers by sliding window, store position for each occurrence
+- **Performance characteristics**:
+  - Average lookup: O(1) hash table access
+  - Memory: Pre-reserves hash map buckets to reduce relocations
+  - Worst-case lookup: O(n) due to hash collisions
+- **Limitations**: No collision handling beyond std::unordered_map default behavior
+
+### Pattern Search
+
+The search API provides exact pattern matching:
+
+- **Algorithm**: Direct hash table lookup using query pattern as key
+- **Return value**: Pointer to vector of Match structures, nullptr if no matches
+- **Memory ownership**: Caller responsible for not modifying returned data; lifetime tied to index
+- **Complexity**: O(1) average case, O(n) worst case
+
+## Implementation Details
+
+### C++23 Features
+
+- **std::string_view**: Used for zero-copy string operations where applicable
+- **RAII**: Resource management through destructors (GenomicEngine, KmerIndex, FastqParser)
+- **SIMD infrastructure**: Headers included (`<immintrin.h>`) but implementation placeholder only
+- **Parallel execution**: Headers included (`<execution>`) but not utilized in current implementation
+
+### Performance Optimizations
+
+- **Hash map pre-allocation**: Buckets reserved during construction to minimize relocations
+- **Cache locality**: Data structures organized for sequential access patterns
+- **Memory allocation**: No allocations in hot path for index construction; allocation occurs during read parsing
+
+### FFI Interface
+
+The C FFI layer provides compatibility between Rust and C++:
+
+- **Opaque pointers**: `void*` handles for C++ objects (GenomicEngineHandle, MatchArrayHandle)
+- **Calling convention**: `extern "C"` for C-compatible linkage
+- **Platform-specific**: Windows DLL export/import macros for proper symbol visibility
+- **Memory management**: Manual destruction through explicit function calls (genomic_engine_destroy, genomic_engine_free_matches)
 
 ## Project Structure
 
 ```
 genomic_stream_engine/
-├── Cargo.toml              # Rust project configuration
-├── build.rs                # Build script for C++ compilation
-├── sample.fastq            # Sample FASTQ file for testing
+├── Cargo.toml              # Rust project configuration with feature flags
+├── build.rs                # Build script for C++ library linking
+├── sample.fastq            # Test data
 ├── src/
-│   ├── main.rs            # Rust frontend
-│   └── ffi.rs             # FFI bindings to C++
-└── cpp_plugins/
-    ├── CMakeLists.txt     # C++ build configuration
-    ├── include/           # C++ headers
-    │   ├── genomic_data.h
-    │   ├── fastq_parser.h
-    │   ├── kmer_index.h
-    │   ├── genomic_engine.h
-    │   └── ffi_interface.h
-    └── src/               # C++ implementations
-        ├── fastq_parser.cpp
-        ├── kmer_index.cpp
-        ├── genomic_engine.cpp
-        └── ffi_interface.cpp
+│   ├── main.rs            # Rust CLI frontend
+│   ├── lib.rs             # Library crate interface
+│   └── ffi.rs             # FFI bindings and safe wrappers
+├── tests/
+│   └── integration_test.rs # Rust integration tests
+├── cpp_plugins/
+│   ├── CMakeLists.txt     # C++ build configuration
+│   ├── include/           # C++ headers
+│   │   ├── genomic_data.h       # Data structures
+│   │   ├── fastq_parser.h       # FASTQ parser interface
+│   │   ├── kmer_index.h         # K-mer index interface
+│   │   ├── genomic_engine.h     # Engine interface
+│   │   └── ffi_interface.h      # C FFI interface
+│   └── src/               # C++ implementations
+│       ├── fastq_parser.cpp
+│       ├── kmer_index.cpp
+│       ├── genomic_engine.cpp
+│       └── ffi_interface.cpp
+├── cpp_tests/
+│   ├── CMakeLists.txt     # C++ test configuration
+│   ├── test_fastq_parser.cpp
+│   ├── test_kmer_index.cpp
+│   └── test_genomic_engine.cpp
+└── qt_gui/
+    ├── CMakeLists.txt     # Qt6 GUI build configuration
+    ├── main.cpp
+    ├── MainWindow.h
+    └── MainWindow.cpp
 ```
 
-## Building
+## Build System
 
 ### Prerequisites
 
-- Rust (2021 edition)
+- Rust 2021 edition
 - C++23 compatible compiler (GCC 14+, Clang 18+, MSVC 2022)
 - CMake 3.20+
-- cmake crate for Rust
+- Qt6 (for GUI demo only)
 
-### Build Scripts
+### Build Process
 
-Two build scripts are provided for convenience:
-
-**Windows Batch (recommended):**
+**Automated build (Windows):**
 ```cmd
 build.bat
 ```
 
-**Windows PowerShell:**
-```powershell
-.\build.ps1
-```
-
-If PowerShell blocks script execution, run:
-```powershell
-Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
-```
-
-### Manual Build Steps
-
+**Manual build:**
 ```bash
-cd genomic_stream_engine
-cargo build
+cargo build --bin genomic_stream_engine --features cpp-ffi
 ```
 
-This will:
-1. Compile the C++ plugins using CMake
-2. Link the compiled library with the Rust binary
-3. Build the Rust frontend
+The build process:
+1. Compiles C++ plugins to shared library (DLL on Windows)
+2. Links Rust binary with C++ library via FFI
+3. Requires manual DLL placement in target directory for runtime
 
-## Running
-
-### Rust Frontend
-
-```bash
-cargo run
-```
-
-### Qt6 GUI Demo
-
-Two build scripts are provided for the Qt6 GUI:
-
-**Windows Batch:**
+**C++ unit tests:**
 ```cmd
-build_qt_gui.bat
+build_cpp_tests.bat
 ```
 
-**Windows PowerShell:**
-```powershell
-.\build_qt_gui.ps1
-```
-
-**Note:** You need to set `CMAKE_PREFIX_PATH` to your Qt6 installation directory:
-```cmd
-set CMAKE_PREFIX_PATH=C:\Qt\6.x.x\msvc2019_64
-```
-
-Or in PowerShell:
-```powershell
-$env:CMAKE_PREFIX_PATH = "C:\Qt\6.x.x\msvc2019_64"
-```
-
-**Manual Build:**
+**Rust integration tests:**
 ```bash
-cd qt_gui
-mkdir build
-cd build
-cmake .. -DCMAKE_PREFIX_PATH="C:\Qt\6.x.x\msvc2019_64"
-cmake --build . --config Release
+cargo test --test integration_test
 ```
 
-**Run Qt6 GUI:**
-```bash
-target\debug\genomic_engine_qt6.exe
-```
+## Algorithmic Complexity
 
-The program will:
-1. Create a genomic engine with k-mer size 5
-2. Load the sample FASTQ file
-3. Display statistics (read count, index size)
-4. Perform sample queries
+| Operation | Time Complexity | Space Complexity |
+|-----------|----------------|-------------------|
+| FASTQ parsing | O(n) where n is file size | O(m) where m is total read length |
+| K-mer indexing | O(m) where m is total read length | O(m) for all k-mers |
+| Pattern lookup | O(1) average, O(n) worst case | O(1) for result reference |
+| Index construction | O(m) | O(m) |
 
-## Example Output
+## Known Limitations
 
-```
-🧬 GenomicStreamEngine - High-performance genomic data processing
-================================================================
+- No SIMD implementation for pattern matching (infrastructure present, not utilized)
+- No parallel execution for indexing or searching
+- Hash-based index susceptible to collision attacks
+- No support for approximate matching or errors
+- Limited to exact k-mer matching only
+- Memory consumption scales linearly with total sequence length
 
-✓ Engine created successfully with k=5
+## Testing
 
-📂 Loading FASTQ file: sample.fastq
-✓ FASTQ file loaded successfully
+**Unit tests (C++):**
+- FASTQ parser: File opening, read extraction, EOF handling
+- K-mer index: Construction, lookup, edge cases
+- Genomic engine: Integration of parser and index
 
-📊 Statistics:
-  Reads loaded: 5
-  Index size: 21
+**Integration tests (Rust):**
+- Project structure validation
+- File existence verification
+- Sample data integrity
 
-🔍 Performing queries:
-  Pattern 'ACTGT': 2 matches found
-    - Read #0 at position 0
-    - Read #2 at position 0
-  Pattern 'TTTAA': 2 matches found
-    - Read #1 at position 0
-    - Read #3 at position 0
-  Pattern 'ACGAT': 2 matches found
-    - Read #0 at position 5
-    - Read #4 at position 0
+## Future Work
 
-✓ Processing complete
-```
-
-## C++23 Features Used
-
-- `std::string_view` for zero-copy string operations
-- Modern RAII patterns
-- SIMD intrinsics (`#include <immintrin.h>`)
-- Parallel execution support (`#include <execution>`)
-- Pre-allocation strategies for performance
-
-## Performance Considerations
-
-- **K-mer Index**: Uses `unordered_map` for O(1) average lookup
-- **Memory**: Pre-reserves buckets to minimize reallocations
-- **SIMD**: Infrastructure in place for AVX2 acceleration
-- **Zero-copy**: Uses `string_view` where possible to avoid allocations
-
-## Future Enhancements
-
-- Full AVX2 SIMD implementation for pattern matching
+- SIMD-accelerated pattern matching using AVX2 intrinsics
 - Parallel indexing using `std::execution::par`
-- Memory pool/arena allocator for k-mers
-- BAM/VCF format support
-- Distributed execution capabilities
-
-## License
-
-This is a demonstration project for high-performance genomic data processing.
+- Custom allocator for k-mer storage
+- Support for BAM/VCF formats
+- Approximate matching algorithms
+- Bloom filter for negative lookups
