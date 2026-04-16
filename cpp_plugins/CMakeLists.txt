@@ -29,8 +29,33 @@ set(SOURCES
     src/ffi_interface.cpp
 )
 
+# Module interface files
+set(MODULE_SOURCES
+    include/genomic_data.ixx
+    include/fastq_parser.ixx
+    include/kmer_index.ixx
+    include/genomic_engine.ixx
+)
+
 # Create shared library for FFI
-add_library(genomic_engine SHARED ${SOURCES})
+add_library(genomic_engine SHARED ${SOURCES} ${MODULE_SOURCES})
+
+# Set C++20 module properties for module interface files
+set_source_files_properties(${MODULE_SOURCES} PROPERTIES
+    CXX_STANDARD 20
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+    COMPILE_FLAGS "/experimental:module"
+)
+
+# Set module implementation file properties
+set_source_files_properties(
+    src/fastq_parser.cpp
+    src/kmer_index.cpp
+    src/genomic_engine.cpp
+    PROPERTIES
+    COMPILE_FLAGS "/experimental:module"
+)
 
 # Set output directory
 set_target_properties(genomic_engine PROPERTIES

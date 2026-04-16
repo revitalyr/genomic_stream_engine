@@ -1,10 +1,7 @@
-module;
+module genomic_engine;
 
-import genomic_engine;
 import <iostream>;
 import <algorithm>;
-
-module :private;
 
 GenomicEngine::GenomicEngine(size_t k) : index(k) {}
 

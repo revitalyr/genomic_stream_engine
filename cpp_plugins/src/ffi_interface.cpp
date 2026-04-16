@@ -1,11 +1,7 @@
-module;
-
-import ffi_interface;
-import genomic_engine;
-import <cstring>;
-import <memory>;
-
-module :private;
+#include "ffi_interface.h"
+#include "genomic_engine.h"
+#include <cstring>
+#include <memory>
 
 struct MatchArrayWrapper {
     std::vector<Match> matches;

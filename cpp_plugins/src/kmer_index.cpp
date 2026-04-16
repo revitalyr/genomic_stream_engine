@@ -1,11 +1,8 @@
-module;
+module kmer_index;
 
-import kmer_index;
 import <algorithm>;
 import <execution>;
 import <immintrin.h>;
-
-module :private;
 
 KmerIndex::KmerIndex(size_t k) : kmer_size(k) {
     // Pre-reserve buckets for better performance
