@@ -1,0 +1,9 @@
+[package]
+name = "genomic_stream_engine"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+
+[build-dependencies]
+cmake = "0.1"
