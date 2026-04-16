@@ -86,8 +86,48 @@ This will:
 
 ## Running
 
+### Rust Frontend
+
 ```bash
 cargo run
+```
+
+### Qt6 GUI Demo
+
+Two build scripts are provided for the Qt6 GUI:
+
+**Windows Batch:**
+```cmd
+build_qt_gui.bat
+```
+
+**Windows PowerShell:**
+```powershell
+.\build_qt_gui.ps1
+```
+
+**Note:** You need to set `CMAKE_PREFIX_PATH` to your Qt6 installation directory:
+```cmd
+set CMAKE_PREFIX_PATH=C:\Qt\6.x.x\msvc2019_64
+```
+
+Or in PowerShell:
+```powershell
+$env:CMAKE_PREFIX_PATH = "C:\Qt\6.x.x\msvc2019_64"
+```
+
+**Manual Build:**
+```bash
+cd qt_gui
+mkdir build
+cd build
+cmake .. -DCMAKE_PREFIX_PATH="C:\Qt\6.x.x\msvc2019_64"
+cmake --build . --config Release
+```
+
+**Run Qt6 GUI:**
+```bash
+target\debug\genomic_engine_qt6.exe
 ```
 
 The program will:
