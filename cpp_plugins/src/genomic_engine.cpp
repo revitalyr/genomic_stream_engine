@@ -1,6 +1,10 @@
-#include "genomic_engine.h"
-#include <iostream>
-#include <algorithm>
+module;
+
+import genomic_engine;
+import <iostream>;
+import <algorithm>;
+
+module :private;
 
 GenomicEngine::GenomicEngine(size_t k) : index(k) {}
 

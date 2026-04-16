@@ -1,5 +1,9 @@
-#include "fastq_parser.h"
-#include <stdexcept>
+module;
+
+import fastq_parser;
+import <stdexcept>;
+
+module :private;
 
 FastqParser::FastqParser(const std::string& filename)
     : file(filename)

@@ -43,9 +43,9 @@ target_link_libraries(genomic_engine_qt6 PRIVATE
 
 # Compiler flags
 if(MSVC)
-    target_compile_options(genomic_engine_qt6 PRIVATE /W4 /std:c++23)
+    target_compile_options(genomic_engine_qt6 PRIVATE /W4 /std:c++latest /experimental:module)
 else()
-    target_compile_options(genomic_engine_qt6 PRIVATE -Wall -Wextra -std=c++23)
+    target_compile_options(genomic_engine_qt6 PRIVATE -Wall -Wextra -std=c++23 -fmodules-ts)
 endif()
 
 # Set output directory based on build type

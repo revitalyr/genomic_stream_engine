@@ -1,7 +1,11 @@
-#include "ffi_interface.h"
-#include "genomic_engine.h"
-#include <cstring>
-#include <memory>
+module;
+
+import ffi_interface;
+import genomic_engine;
+import <cstring>;
+import <memory>;
+
+module :private;
 
 struct MatchArrayWrapper {
     std::vector<Match> matches;
@@ -36,11 +40,11 @@ MatchArrayHandle genomic_engine_query(GenomicEngineHandle handle, const char* pa
     try {
         auto* engine = static_cast<GenomicEngine*>(handle);
         const auto* matches = engine->query(pattern);
-        
+
         if (!matches) {
             return nullptr;
         }
-        
+
         auto* wrapper = new MatchArrayWrapper();
         wrapper->matches = *matches;
         return static_cast<MatchArrayHandle>(wrapper);
@@ -64,7 +68,7 @@ void genomic_engine_get_match(MatchArrayHandle handle, size_t index,
     if (!handle || !read_id || !position) return;
     auto* wrapper = static_cast<MatchArrayWrapper*>(handle);
     if (index >= wrapper->matches.size()) return;
-    
+
     *read_id = static_cast<uint64_t>(wrapper->matches[index].read_id);
     *position = static_cast<uint64_t>(wrapper->matches[index].position);
 }

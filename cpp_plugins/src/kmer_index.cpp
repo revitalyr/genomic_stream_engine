@@ -1,7 +1,11 @@
-#include "kmer_index.h"
-#include <algorithm>
-#include <execution>
-#include <immintrin.h>
+module;
+
+import kmer_index;
+import <algorithm>;
+import <execution>;
+import <immintrin.h>;
+
+module :private;
 
 KmerIndex::KmerIndex(size_t k) : kmer_size(k) {
     // Pre-reserve buckets for better performance
@@ -15,7 +19,7 @@ void KmerIndex::add_read(const Read& read, size_t read_id) {
 
     // Pre-allocate space for k-mers in this read
     size_t num_kmers = seq.size() - kmer_size + 1;
-    
+
     for (size_t i = 0; i < num_kmers; ++i) {
         std::string_view kmer(seq.data() + i, kmer_size);
         index[std::string(kmer)].push_back({read_id, i});
@@ -37,7 +41,7 @@ bool KmerIndex::simd_match(const std::string_view haystack, const std::string_vi
     if (needle.size() != kmer_size || haystack.size() < kmer_size) {
         return false;
     }
-    
+
     // Simple implementation for now - can be enhanced with AVX2
     return haystack.substr(0, kmer_size) == needle;
 }
