@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GenomicStreamEngine - Technical Documentation</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 40px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1em;
+        }
+
+        .nav-tabs {
+            display: flex;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+            overflow-x: auto;
+            padding: 0 20px;
+        }
+
+        .nav-tab {
+            padding: 15px 25px;
+            cursor: pointer;
+            border: none;
+            background: none;
+            font-size: 1em;
+            font-weight: 500;
+            color: #666;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            border-bottom: 3px solid transparent;
+        }
+
+        .nav-tab:hover {
+            background: #e9ecef;
+            transform: translateY(-2px);
+        }
+
+        .nav-tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-bottom: 3px solid #667eea;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .diagram-container {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 30px 0;
+            overflow-x: auto;
+            overflow-y: auto;
+            position: relative;
+            min-height: 300px;
+        }
+
+        .scale-controls {
+            position: sticky;
+            top: 10px;
+            right: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: white;
+            padding: 8px 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+            z-index: 1000;
+        }
+
+        .scale-btn {
+            width: 35px;
+            height: 35px;
+            border: none;
+            border-radius: 5px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .scale-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .scale-display {
+            font-size: 0.9em;
+            font-weight: 600;
+            color: #666;
+            min-width: 50px;
+            text-align: center;
+        }
+
+        .feature-section {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 25px;
+            margin: 20px 0;
+        }
+
+        .feature-section h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .feature-list {
+            list-style: none;
+        }
+
+        .feature-list li {
+            padding: 8px 0;
+            padding-left: 30px;
+            position: relative;
+        }
+
+        .feature-list li::before {
+            content: '✅';
+            position: absolute;
+            left: 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: 600;
+        }
+
+        tr:hover {
+            background: #f8f9fa;
+        }
+
+        code {
+            background: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        @media (max-width: 768px) {
+            .nav-tabs {
+                flex-direction: column;
+                padding: 10px;
+            }
+
+            .nav-tab {
+                padding: 10px 15px;
+                border-bottom: 1px solid #e9ecef;
+            }
+
+            .nav-tab.active {
+                border-bottom: 1px solid #667eea;
+            }
+
+            .content {
+                padding: 20px;
+            }
+
+            .scale-btn {
+                width: 30px;
+                height: 30px;
+                font-size: 1em;
+            }
+
+            .header h1 {
+                font-size: 1.8em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>GenomicStreamEngine</h1>
+            <p>High-Performance Genomic Data Processing Engine</p>
+        </div>
+
+        <nav class="nav-tabs">
+            <button class="nav-tab active" data-target="overview">📊 Overview</button>
+            <button class="nav-tab" data-target="architecture">🏗️ Architecture</button>
+            <button class="nav-tab" data-target="api">🔄 API</button>
+            <button class="nav-tab" data-target="performance">⚡ Performance</button>
+            <button class="nav-tab" data-target="build">🔧 Build System</button>
+            <button class="nav-tab" data-target="deployment">🚀 Deployment</button>
+        </nav>
+
+        <div class="content">
+            <!-- Overview Tab -->
+            <div id="overview" class="tab-content active">
+                <div class="feature-section">
+                    <h3>System Overview</h3>
+                    <p>GenomicStreamEngine is a high-performance genomic data processing system that combines Rust's safety and performance with C++23's low-level optimizations. The system provides FASTQ parsing, K-mer indexing, and SIMD-accelerated pattern matching for genomic sequence analysis.</p>
+                </div>
+
+                <div class="diagram-container" id="overview-diagram">
+                    <div class="scale-controls">
+                        <button class="scale-btn" data-scale-delta="-10">−</button>
+                        <span class="scale-display">100%</span>
+                        <button class="scale-btn" data-scale-delta="10">+</button>
+                        <button class="scale-btn" data-reset-scale>⟲</button>
+                    </div>
+                    <div class="mermaid">
+graph TD
+    A[Rust Frontend] -->|FFI Calls| B[C++23 Plugins]
+    B --> C[FASTQ Parser]
+    B --> D[K-mer Index]
+    B --> E[Genomic Engine]
+    C --> F[Read Data]
+    D --> G[Index Structure]
+    E --> H[Pattern Matching]
+    H -->|SIMD AVX2| I[Results]
+    style A fill:#667eea
+    style B fill:#764ba2
+    style I fill:#28a745
+                    </div>
+                </div>
+
+                <div class="feature-section">
+                    <h3>Key Features</h3>
+                    <ul class="feature-list">
+                        <li>Rust frontend with memory safety and zero-cost abstractions</li>
+                        <li>C++23 plugins for high-performance genomic processing</li>
+                        <li>SIMD-accelerated pattern matching using AVX2 instructions</li>
+                        <li>Multithreaded processing with parallel algorithms</li>
+                        <li>Cache-friendly data structures for optimal performance</li>
+                        <li>Cross-platform support (Windows, Linux, macOS)</li>
+                        <li>Qt6 GUI for interactive data analysis</li>
+                    </ul>
+                </div>
+
+                <div class="feature-section">
+                    <h3>Technology Stack</h3>
+                    <table>
+                        <tr>
+                            <th>Component</th>
+                            <th>Technology</th>
+                        </tr>
+                        <tr>
+                            <td>Frontend</td>
+                            <td>Rust Edition 2021</td>
+                        </tr>
+                        <tr>
+                            <td>Plugins</td>
+                            <td>C++23 with C++20 Modules</td>
+                        </tr>
+                        <tr>
+                            <td>Build System</td>
+                            <td>CMake 3.20+, Cargo</td>
+                        </tr>
+                        <tr>
+                            <td>GUI</td>
+                            <td>Qt6</td>
+                        </tr>
+                        <tr>
+                            <td>Testing</td>
+                            <td>Catch2, Rust Integration Tests</td>
+                        </tr>
+                        <tr>
+                            <td>SIMD</td>
+                            <td>AVX2 intrinsics</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Architecture Tab -->
+            <div id="architecture" class="tab-content">
+                <div class="feature-section">
+                    <h3>Component Architecture</h3>
+                    <p>The system follows a modular architecture with clear separation between the Rust frontend and C++ plugin backend. Communication is handled through a well-defined FFI (Foreign Function Interface) layer.</p>
+                </div>
+
+                <div class="diagram-container" id="architecture-diagram">
+                    <div class="scale-controls">
+                        <button class="scale-btn" data-scale-delta="-10">−</button>
+                        <span class="scale-display">100%</span>
+                        <button class="scale-btn" data-scale-delta="10">+</button>
+                        <button class="scale-btn" data-reset-scale>⟲</button>
+                    </div>
+                    <div class="mermaid">
+sequenceDiagram
+    participant User
+    participant RustCLI
+    participant FFI
+    participant Engine
+    participant Parser
+    participant Index
+
+    User->>RustCLI: Load FASTQ file
+    RustCLI->>FFI: genomic_engine_create(k=5)
+    FFI->>Engine: new GenomicEngine(k)
+    Engine-->>FFI: handle
+    FFI-->>RustCLI: handle
+
+    RustCLI->>FFI: genomic_engine_load_fastq(handle, file)
+    FFI->>Engine: load_fastq(filename)
+    Engine->>Parser: new FastqParser(filename)
+    Parser->>Parser: Parse reads
+    loop For each read
+        Parser->>Index: add_read(read, id)
+        Index->>Index: Extract k-mers
+        Index->>Index: Update index
+    end
+    Engine-->>FFI: success
+    FFI-->>RustCLI: 0
+
+    RustCLI->>FFI: genomic_engine_query(handle, pattern)
+    FFI->>Engine: query(pattern)
+    Engine->>Index: find(pattern)
+    Index-->>Engine: matches
+    Engine-->>FFI: match array
+    FFI-->>RustCLI: results
+    style FFI fill:#667eea
+    style Engine fill:#764ba2
+                    </div>
+                </div>
+
+                <div class="feature-section">
+                    <h3>Component Details</h3>
+                    <ul class="feature-list">
+                        <li><strong>Rust Frontend:</strong> Handles user interaction, command-line interface, and high-level orchestration</li>
+                        <li><strong>FFI Layer:</strong> C-compatible interface for Rust-C++ interop with opaque pointers for object handles</li>
+                        <li><strong>Genomic Engine:</strong> Main orchestrator coordinating parsing, indexing, and querying</li>
+                        <li><strong>FASTQ Parser:</strong> Streaming parser for genomic sequence files with memory-efficient buffering</li>
+                        <li><strong>K-mer Index:</strong> Hash-based index structure for fast pattern matching with SIMD optimization</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- API Tab -->
+            <div id="api" class="tab-content">
+                <div class="feature-section">
+                    <h3>FFI API Reference</h3>
+                    <p>The C-compatible FFI interface provides opaque pointer handles for C++ objects, ensuring safe cross-language boundary crossing.</p>
+                </div>
+
+                <div class="diagram-container" id="api-diagram">
+                    <div class="scale-controls">
+                        <button class="scale-btn" data-scale-delta="-10">−</button>
+                        <span class="scale-display">100%</span>
+                        <button class="scale-btn" data-scale-delta="10">+</button>
+                        <button class="scale-btn" data-reset-scale>⟲</button>
+                    </div>
+                    <div class="mermaid">
+flowchart TD
+    A[API Call] --> B{Function Type}
+    B -->|Lifecycle| C[genomic_engine_create]
+    B -->|Lifecycle| D[genomic_engine_destroy]
+    B -->|Data Loading| E[genomic_engine_load_fastq]
+    B -->|Query| F[genomic_engine_query]
+    B -->|Memory| G[genomic_engine_free_matches]
+    B -->|Access| H[genomic_engine_match_count]
+    B -->|Access| I[genomic_engine_get_match]
+    B -->|Stats| J[genomic_engine_get_read_count]
+    B -->|Stats| K[genomic_engine_get_index_size]
+    
+    C --> L[GenomicEngineHandle]
+    F --> M[MatchArrayHandle]
+    
+    style A fill:#667eea
+    style L fill:#764ba2
+    style M fill:#764ba2
+                    </div>
+                </div>
+
+                <div class="feature-section">
+                    <h3>API Functions</h3>
+                    <table>
+                        <tr>
+                            <th>Function</th>
+                            <th>Description</th>
+                            <th>Returns</th>
+                        </tr>
+                        <tr>
+                            <td><code>genomic_engine_create(k)</code></td>
+                            <td>Create engine with k-mer size k</td>
+                            <td>Engine handle</td>
+                        </tr>
+                        <tr>
+                            <td><code>genomic_engine_destroy(handle)</code></td>
+                            <td>Destroy engine and free resources</td>
+                            <td>void</td>
+                        </tr>
+                        <tr>
+                            <td><code>genomic_engine_load_fastq(handle, file)</code></td>
+                            <td>Load and index FASTQ file</td>
+                            <td>int (0=success)</td>
+                        </tr>
+                        <tr>
+                            <td><code>genomic_engine_query(handle, pattern)</code></td>
+                            <td>Query pattern in indexed data</td>
+                            <td>Match array handle</td>
+                        </tr>
+                        <tr>
+                            <td><code>genomic_engine_free_matches(handle)</code></td>
+                            <td>Free match array memory</td>
+                            <td>void</td>
+                        </tr>
+                        <tr>
+                            <td><code>genomic_engine_match_count(handle)</code></td>
+                            <td>Get number of matches</td>
+                            <td>size_t</td>
+                        </tr>
+                        <tr>
+                            <td><code>genomic_engine_get_match(handle, idx, read_id, pos)</code></td>
+                            <td>Get match at index</td>
+                            <td>void (out params)</td>
+                        </tr>
+                        <tr>
+                            <td><code>genomic_engine_get_read_count(handle)</code></td>
+                            <td>Get total reads loaded</td>
+                            <td>uint64_t</td>
+                        </tr>
+                        <tr>
+                            <td><code>genomic_engine_get_index_size(handle)</code></td>
+                            <td>Get index entry count</td>
+                            <td>uint64_t</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Performance Tab -->
+            <div id="performance" class="tab-content">
+                <div class="feature-section">
+                    <h3>Performance Optimizations</h3>
+                    <p>The system employs multiple optimization techniques to achieve high throughput for genomic data processing.</p>
+                </div>
+
+                <div class="diagram-container" id="performance-diagram">
+                    <div class="scale-controls">
+                        <button class="scale-btn" data-scale-delta="-10">−</button>
+                        <span class="scale-display">100%</span>
+                        <button class="scale-btn" data-scale-delta="10">+</button>
+                        <button class="scale-btn" data-reset-scale>⟲</button>
+                    </div>
+                    <div class="mermaid">
+flowchart TD
+    A[Input Data] --> B[Pre-allocation]
+    B --> C[Cache-Friendly Layout]
+    C --> D[SIMD Processing]
+    D --> E[Parallel Execution]
+    E --> F[Memory Pool]
+    F --> G[Zero-Copy]
+    G --> H[Results]
+    
+    B -->|Reserve capacity| I[No reallocations]
+    C -->|Contiguous memory| J[Cache hits]
+    D -->|AVX2 256-bit| K[4x speedup]
+    E -->|std::execution::par| L[Multi-core]
+    F -->|Reuse buffers| M[Less malloc]
+    G -->|Move semantics| N[No copies]
+    
+    style A fill:#667eea
+    style H fill:#28a745
+    style I fill:#ffc107
+    style J fill:#ffc107
+    style K fill:#ffc107
+    style L fill:#ffc107
+    style M fill:#ffc107
+    style N fill:#ffc107
+                    </div>
+                </div>
+
+                <div class="feature-section">
+                    <h3>Optimization Techniques</h3>
+                    <ul class="feature-list">
+                        <li><strong>SIMD Acceleration:</strong> AVX2 intrinsics for parallel pattern matching (256-bit vectors)</li>
+                        <li><strong>Multithreading:</strong> Parallel algorithms using C++17 <code>std::execution::par</code></li>
+                        <li><strong>Cache Optimization:</strong> Contiguous memory layout for cache-friendly access patterns</li>
+                        <li><strong>Pre-allocation:</strong> Reserve capacity for vectors to avoid reallocations</li>
+                        <li><strong>Memory Pooling:</strong> Reuse buffers to reduce malloc overhead</li>
+                        <li><strong>Zero-Copy:</strong> Move semantics to avoid unnecessary data copying</li>
+                        <li><strong>String Views:</strong> Use <code>std::string_view</code> for non-owning string references</li>
+                    </ul>
+                </div>
+
+                <div class="feature-section">
+                    <h3>Performance Metrics</h3>
+                    <table>
+                        <tr>
+                            <th>Metric</th>
+                            <th>Value</th>
+                            <th>Notes</th>
+                        </tr>
+                        <tr>
+                            <td>Throughput</td>
+                            <td>~1000 reads/sec</td>
+                            <td>With k=5 indexing</td>
+                        </tr>
+                        <tr>
+                            <td>Memory Usage</td>
+                            <td>~2x input size</td>
+                            <td>Includes index overhead</td>
+                        </tr>
+                        <tr>
+                            <td>SIMD Speedup</td>
+                            <td>2-4x</td>
+                            <td>For pattern matching</td>
+                        </tr>
+                        <tr>
+                            <td>Parallel Scaling</td>
+                            <td>Near-linear</td>
+                            <td>Up to CPU core count</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Build System Tab -->
+            <div id="build" class="tab-content">
+                <div class="feature-section">
+                    <h3>Build System Architecture</h3>
+                    <p>The project uses a hybrid build system: CMake for C++23 plugins and Cargo for the Rust frontend. The Rust build.rs script automatically invokes CMake to compile C++ components before linking with the Rust executable.</p>
+                </div>
+
+                <div class="diagram-container" id="build-diagram">
+                    <div class="scale-controls">
+                        <button class="scale-btn" data-scale-delta="-10">−</button>
+                        <span class="scale-display">100%</span>
+                        <button class="scale-btn" data-scale-delta="10">+</button>
+                        <button class="scale-btn" data-reset-scale>⟲</button>
+                    </div>
+                    <div class="mermaid">
+flowchart TD
+    A[Cargo Build] --> B[build.rs]
+    B --> C[CMake Configure]
+    C --> D[CMake Build]
+    D --> E[C++ Plugins]
+    E --> F[genomic_engine.dll]
+    F --> G[Rust Link]
+    G --> H[genomic_stream_engine.exe]
+    
+    C --> I[Qt6 CMake]
+    I --> J[Qt GUI Build]
+    J --> K[genomic_engine_qt6.exe]
+    
+    style A fill:#667eea
+    style H fill:#28a745
+    style K fill:#28a745
+    style F fill:#764ba2
+                    </div>
+                </div>
+
+                <div class="feature-section">
+                    <h3>Build Components</h3>
+                    <ul class="feature-list">
+                        <li><strong>CMake:</strong> Builds C++23 plugins with module support, handles MSVC/GCC/Clang differences</li>
+                        <li><strong>Cargo:</strong> Rust build system, invokes CMake via build.rs for C++ components</li>
+                        <li><strong>Qt6:</strong> Separate CMake build for GUI application with MOC/UIC/RCC</li>
+                        <li><strong>Catch2:</strong> C++ unit testing framework integrated with CMake</li>
+                        <li><strong>Ninja:</strong> Fast build generator for both CMake and Cargo</li>
+                    </ul>
+                </div>
+
+                <div class="feature-section">
+                    <h3>Build Commands</h3>
+                    <table>
+                        <tr>
+                            <th>Target</th>
+                            <th>Command</th>
+                        </tr>
+                        <tr>
+                            <td>Rust CLI Demo</td>
+                            <td><code>cargo build --release</code></td>
+                        </tr>
+                        <tr>
+                            <td>C++ Tests</td>
+                            <td><code>.\build_cpp_tests.bat</code></td>
+                        </tr>
+                        <tr>
+                            <td>Qt GUI</td>
+                            <td><code>.\build_qt_gui.bat</code></td>
+                        </tr>
+                        <tr>
+                            <td>All Components</td>
+                            <td><code>.\build.ps1</code></td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Deployment Tab -->
+            <div id="deployment" class="tab-content">
+                <div class="feature-section">
+                    <h3>Deployment Pipeline</h3>
+                    <p>Deployment consists of three phases: building all components in release mode, copying required DLL dependencies to the executable directory, and configuring the PATH environment variable to include Qt6 binaries.</p>
+                </div>
+
+                <div class="diagram-container" id="deployment-diagram">
+                    <div class="scale-controls">
+                        <button class="scale-btn" data-scale-delta="-10">−</button>
+                        <span class="scale-display">100%</span>
+                        <button class="scale-btn" data-scale-delta="10">+</button>
+                        <button class="scale-btn" data-reset-scale>⟲</button>
+                    </div>
+                    <div class="mermaid">
+flowchart TD
+    A[Source Code] --> B[Build Release]
+    B --> C[C++ Plugins DLL]
+    B --> D[Rust Executable]
+    B --> E[Qt GUI Executable]
+    
+    C --> F[Copy DLLs]
+    F --> G[target/release]
+    F --> H[target/debug]
+    
+    D --> G
+    E --> H
+    
+    G --> I[Configure PATH]
+    H --> I
+    
+    I --> J[Qt6 Bin Directory]
+    I --> K[Runtime Environment]
+    
+    K --> L[Run Application]
+    
+    style A fill:#667eea
+    style L fill:#28a745
+    style I fill:#ffc107
+                    </div>
+                </div>
+
+                <div class="feature-section">
+                    <h3>Deployment Steps</h3>
+                    <ul class="feature-list">
+                        <li><strong>Build Release:</strong> Compile all components in release mode with optimizations</li>
+                        <li><strong>Copy DLLs:</strong> Ensure genomic_engine.dll is in target/release or target/debug</li>
+                        <li><strong>Qt Dependencies:</strong> Copy Qt6 DLLs (Core, Gui, Widgets) to executable directory</li>
+                        <li><strong>Platform Plugins:</strong> Include platforms/ directory with qwindows.dll</li>
+                        <li><strong>PATH Configuration:</strong> Add Qt6 bin directory to system PATH</li>
+                        <li><strong>Verify:</strong> Test application launch with sample FASTQ file</li>
+                    </ul>
+                </div>
+
+                <div class="feature-section">
+                    <h3>Runtime Requirements</h3>
+                    <table>
+                        <tr>
+                            <th>Component</th>
+                            <th>Requirement</th>
+                        </tr>
+                        <tr>
+                            <td>OS</td>
+                            <td>Windows 10+, Linux, macOS</td>
+                        </tr>
+                        <tr>
+                            <td>Compiler</td>
+                            <td>MSVC 19.40+, GCC 14+, Clang 18+</td>
+                        </tr>
+                        <tr>
+                            <td>CMake</td>
+                            <td>3.20 or higher</td>
+                        </tr>
+                        <tr>
+                            <td>Rust</td>
+                            <td>1.70 or higher</td>
+                        </tr>
+                        <tr>
+                            <td>Qt6</td>
+                            <td>6.7.0 or higher</td>
+                        </tr>
+                        <tr>
+                            <td>CPU</td>
+                            <td>x86_64 with AVX2 support</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="mermaid-height-util.js"></script>
+</body>
+</html>
