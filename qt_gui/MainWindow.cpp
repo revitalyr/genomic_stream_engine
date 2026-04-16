@@ -44,14 +44,17 @@ void MainWindow::setupUI() {
     // File Loading Section
     fileGroup = new QGroupBox("FASTQ File", this);
     fileLayout = new QHBoxLayout(fileGroup);
-    
+
     filePathEdit = new QLineEdit(this);
-    filePathEdit->setPlaceholderText("Select FASTQ file...");
+    filePathEdit->setPlaceholderText("Path to FASTQ file (e.g., sample.fastq)");
     filePathEdit->setText("sample.fastq");
-    
+    filePathEdit->setToolTip("Enter the path to your FASTQ file containing genomic sequences");
+
     browseButton = new QPushButton("Browse...", this);
+    browseButton->setToolTip("Open file dialog to select a FASTQ file");
     loadButton = new QPushButton("Load", this);
     loadButton->setEnabled(true);
+    loadButton->setToolTip("Load the FASTQ file and build the k-mer index");
     
     fileLayout->addWidget(filePathEdit);
     fileLayout->addWidget(browseButton);
@@ -71,14 +74,17 @@ void MainWindow::setupUI() {
     // Query Section
     queryGroup = new QGroupBox("Query", this);
     queryLayout = new QHBoxLayout(queryGroup);
-    
+
     queryEdit = new QLineEdit(this);
-    queryEdit->setPlaceholderText("Enter pattern (e.g., ACTGT)...");
-    
+    queryEdit->setPlaceholderText("Enter DNA pattern (e.g., ACTGT, GATC, ATCGA)");
+    queryEdit->setToolTip("Enter a DNA sequence pattern to search for in the loaded data (5 characters for k=5)");
+
     queryButton = new QPushButton("Search", this);
     queryButton->setEnabled(false);
-    
+    queryButton->setToolTip("Search for the pattern in the indexed data");
+
     clearButton = new QPushButton("Clear Results", this);
+    clearButton->setToolTip("Clear the results table and log output");
     
     queryLayout->addWidget(queryEdit);
     queryLayout->addWidget(queryButton);
@@ -100,6 +106,18 @@ void MainWindow::setupUI() {
     logOutput->setMaximumHeight(150);
     logOutput->setReadOnly(true);
     logOutput->setPlaceholderText("Log output...");
+
+    // Add initial help message
+    logOutput->append("<b>Welcome to GenomicStreamEngine Qt GUI</b>");
+    logOutput->append("");
+    logOutput->append("<b>How to use:</b>");
+    logOutput->append("1. Select a FASTQ file (default: sample.fastq)");
+    logOutput->append("2. Click 'Load' to build the k-mer index");
+    logOutput->append("3. Enter a DNA pattern (e.g., ACTGT, GATC, ATCGA)");
+    logOutput->append("4. Click 'Search' to find matches");
+    logOutput->append("");
+    logOutput->append("<b>Note:</b> Patterns must be 5 characters for k=5");
+    logOutput->append("");
     
     resultsLayout->addWidget(resultsTable);
     resultsLayout->addWidget(logOutput);
