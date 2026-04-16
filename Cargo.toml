@@ -3,7 +3,21 @@ name = "genomic_stream_engine"
 version = "0.1.0"
 edition = "2021"
 
+[lib]
+name = "genomic_stream_engine"
+path = "src/lib.rs"
+
+[[bin]]
+name = "genomic_stream_engine"
+path = "src/main.rs"
+required-features = ["cpp-ffi"]
+
 [dependencies]
 
-[build-dependencies]
-cmake = "0.1"
+# CMake dependency removed - C++ library built separately
+# [build-dependencies]
+# cmake = "0.1"
+
+[features]
+default = []
+cpp-ffi = []

@@ -1,0 +1,32 @@
+Start testing: Apr 16 19:15 Central European Daylight Time
+----------------------------------------------------------
+1/1 Testing: GenomicEngineTests
+1/1 Test: GenomicEngineTests
+Command: "D:/work/Projects/GenomicStreamEngine/genomic_stream_engine/cpp_tests/build/genomic_tests.exe"
+Directory: D:/work/Projects/GenomicStreamEngine/genomic_stream_engine/cpp_tests/build
+"GenomicEngineTests" start time: Apr 16 19:15 Central European Daylight Time
+Output:
+----------------------------------------------------------
+Randomness seeded to: 139649259
+Loaded reads: 2
+Index size: 14
+Loaded reads: 2
+Index size: 14
+Loaded reads: 2
+Index size: 14
+Loaded reads: 2
+Index size: 14
+Loaded reads: 2
+Index size: 14
+===============================================================================
+All tests passed (35 assertions in 8 test cases)
+
+<end of output>
+Test time =   0.08 sec
+----------------------------------------------------------
+Test Passed.
+"GenomicEngineTests" end time: Apr 16 19:15 Central European Daylight Time
+"GenomicEngineTests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Apr 16 19:15 Central European Daylight Time
