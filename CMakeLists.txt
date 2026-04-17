@@ -39,7 +39,18 @@ include(Dependencies)
 # ============================================================================
 # Compiler warnings and flags
 # ============================================================================
-if(MSVC)
+# Detect clang-cl (Clang on Windows)
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND MSVC)
+    message(STATUS "Using clang-cl for C++23 support")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Xclang -fcxx-exceptions")
+    add_compile_options(/W4)
+    # Enable standard C++23 ranges
+    add_compile_options(/std:c++latest)
+    
+    if(CMAKE_BUILD_TYPE STREQUAL "Release")
+        add_compile_options(/O2)
+    endif()
+elseif(MSVC)
     add_compile_options(/W4 /permissive-)
     # Disable specific warnings for C++23 features
     add_compile_options(/wd5054)  # Deprecated bitwise operations

@@ -33,6 +33,52 @@ endfunction()
 # SeqAn3 - Sequence analysis library
 # ============================================================================
 function(fetch_seqan3)
+    # Check for SEQAN3_ROOT environment variable
+    set(SEQAN3_ROOT "$ENV{SEQAN3_ROOT}")
+    if(SEQAN3_ROOT)
+        message(STATUS "Using SeqAn3 from SEQAN3_ROOT: ${SEQAN3_ROOT}")
+        
+        # SeqAn3 needs SDSL-lite
+        if(NOT DEFINED SDSL_ROOT)
+            set(SDSL_ROOT "${SEQAN3_ROOT}/submodules/sdsl-lite")
+        endif()
+        
+        if(NOT EXISTS "${SDSL_ROOT}")
+            # Try to find SDSL elsewhere
+            fetch_sdsl()
+            set(SDSL_INCLUDE "${sdsl_SOURCE_DIR}/include")
+        else()
+            set(SDSL_INCLUDE "${SDSL_ROOT}/include")
+            # Create sdsl target
+            if(NOT TARGET sdsl::sdsl)
+                add_library(sdsl::sdsl INTERFACE IMPORTED)
+                set_target_properties(sdsl::sdsl PROPERTIES
+                    INTERFACE_INCLUDE_DIRECTORIES "${SDSL_INCLUDE}"
+                )
+            endif()
+        endif()
+        
+        # Create SeqAn3 interface library
+        if(NOT TARGET seqan3::seqan3)
+            add_library(seqan3::seqan3 INTERFACE IMPORTED)
+            set_target_properties(seqan3::seqan3 PROPERTIES
+                INTERFACE_INCLUDE_DIRECTORIES "${SEQAN3_ROOT}/include;${SDSL_INCLUDE}"
+                INTERFACE_COMPILE_FEATURES cxx_std_20
+            )
+            
+            if(ZLIB_FOUND)
+                target_link_libraries(seqan3::seqan3 INTERFACE ZLIB::ZLIB)
+                target_compile_definitions(seqan3::seqan3 INTERFACE SEQAN3_HAS_ZLIB)
+            endif()
+            
+            # Set source dir variable for compatibility
+            set(seqan3_SOURCE_DIR "${SEQAN3_ROOT}" CACHE INTERNAL "SeqAn3 source directory")
+        endif()
+        
+        message(STATUS "SeqAn3 configured from local path")
+        return()
+    endif()
+    
     # Check if already available via system
     if(GSE_USE_SYSTEM_DEPS)
         find_package(SeqAn3 QUIET)

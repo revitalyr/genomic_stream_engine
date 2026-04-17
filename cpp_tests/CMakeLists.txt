@@ -19,6 +19,7 @@ set(LIBRARY_SOURCES
     # ../cpp_plugins/src/ffi_interface.cpp
     
     # SeqAn3-based FASTQ parser and k-mer index
+    # Enabled for clang++ which has proper C++23 ranges support
     ../cpp_plugins/seqan_kmer/src/seqan_fastq_parser.cpp
     ../cpp_plugins/seqan_kmer/src/robin_kmer_index.cpp
     
@@ -45,6 +46,22 @@ add_executable(genomic_tests
     ${TEST_SOURCES}
     ${LIBRARY_SOURCES}
 )
+
+# C++23 standard required for SeqAn3
+target_compile_features(genomic_tests PRIVATE cxx_std_23)
+set_target_properties(genomic_tests PROPERTIES
+    CXX_STANDARD 23
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+
+# MSVC-specific: Enable proper __cplusplus macro and C++23 support
+if(MSVC)
+    target_compile_options(genomic_tests PRIVATE 
+        /Zc:__cplusplus  # Enable correct __cplusplus macro
+        /permissive-     # Strict standard conformance
+    )
+endif()
 
 # Link dependencies
 target_link_libraries(genomic_tests PRIVATE 

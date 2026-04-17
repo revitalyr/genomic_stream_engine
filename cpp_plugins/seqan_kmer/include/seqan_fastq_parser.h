@@ -127,11 +127,7 @@ private:
     FastqParserConfig config_;
     FastqStats stats_;
     
-    // SeqAn3 file handle
-    std::unique_ptr<seqan3::sequence_file_input<>> file_handle_;
-    
     // Internal parsing methods
-    FastqRead convertRead(const auto& seqan_record);
     void updateStats(const FastqRead& read);
     void finalizeStats();
     

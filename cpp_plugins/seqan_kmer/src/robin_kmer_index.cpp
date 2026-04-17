@@ -379,7 +379,7 @@ const typename RobinKmerIndex<T>::PositionList*
 RobinKmerIndex<T>::query(const std::string& kmer_str) const {
     if (kmer_str.length() != config_.k) return nullptr;
     
-    uint64_t kmer = encodeKmer(kmer_str, config_.k);
+    uint64_t kmer = encodeKmer(kmer_str.c_str(), config_.k);
     return query(kmer);
 }
 
@@ -399,9 +399,9 @@ RobinKmerIndex<T>::findMatches(const std::string& query) const {
     uint64_t kmer = hasher.init(query.c_str());
     
     if (kmer != UINT64_MAX) {
-        auto positions = query(kmer);
+        auto positions = this->query(kmer);
         if (positions) {
-            for (auto pos : *positions) {
+            for (const auto& pos : *positions) {
                 matches.push_back({pos, 0, config_.k});
             }
         }
@@ -410,9 +410,9 @@ RobinKmerIndex<T>::findMatches(const std::string& query) const {
     for (size_t i = 1; i <= query.length() - config_.k; ++i) {
         kmer = hasher.roll(query[i - 1], query[i + config_.k - 1]);
         if (kmer != UINT64_MAX) {
-            auto positions = query(kmer);
+            auto positions = this->query(kmer);
             if (positions) {
-                for (auto pos : *positions) {
+                for (const auto& pos : *positions) {
                     matches.push_back({pos, static_cast<PositionType>(i), config_.k});
                 }
             }

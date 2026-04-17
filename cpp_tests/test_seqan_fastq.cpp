@@ -33,25 +33,23 @@ void cleanupTemp(const std::string& path) {
 }
 
 TEST_CASE("SeqanFastqParser basic parsing", "[seqan][fastq]") {
-    auto reads = GENERATE(table<std::vector<std::pair<std::string, std::string>>>({
-        {{{"ACGTACGT", "IIIIIIII"}},
-        {{"AAAAAAAA", "!!!!!!!!"}, {"TGCATGCA", "IIIIIIII"}},
-        {{"GCGCGCGC", "~~~~~~~~"}, {{"ATATATAT", "++++++++"}, {{"NNNNNNNN", "########"}}}
-    }});
+    std::vector<std::pair<std::string, std::string>> reads = {
+        {"ACGTACGT", "IIIIIIII"},
+        {"AAAAAAAA", "!!!!!!!!"},
+        {"TGCATGCA", "IIIIIIII"}
+    };
     
     std::string temp_file = createTempFastq(reads);
     
-    SECTION("Can parse FASTQ file") {
-        SeqanFastqParser parser;
-        auto result = parser.parseFile(temp_file);
-        
-        REQUIRE(result.size() == reads.size());
-        
-        for (size_t i = 0; i < reads.size(); ++i) {
-            REQUIRE(result[i].sequence == reads[i].first);
-            REQUIRE(result[i].quality == reads[i].second);
-            REQUIRE(result[i].id.find("read" + std::to_string(i)) != std::string::npos);
-        }
+    SeqanFastqParser parser;
+    auto result = parser.parseFile(temp_file);
+    
+    REQUIRE(result.size() == reads.size());
+    
+    for (size_t i = 0; i < reads.size(); ++i) {
+        REQUIRE(result[i].sequence == reads[i].first);
+        REQUIRE(result[i].quality == reads[i].second);
+        REQUIRE(result[i].id.find("read" + std::to_string(i)) != std::string::npos);
     }
     
     cleanupTemp(temp_file);

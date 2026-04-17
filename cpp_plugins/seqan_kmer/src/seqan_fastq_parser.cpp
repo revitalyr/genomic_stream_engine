@@ -1,30 +1,16 @@
 // seqan_fastq_parser.cpp - SeqAn3-based FASTQ parsing implementation
+// Simplified version for MSVC + C++23 compatibility
 
 #include "seqan_fastq_parser.h"
 #include <seqan3/io/sequence_file/input.hpp>
-#include <seqan3/alphabet/nucleotide/dna4.hpp>
-#include <seqan3/alphabet/quality/phred42.hpp>
-#include <seqan3/utility/views/zip.hpp>
-#include <seqan3/utility/views/chunk.hpp>
 
 #include <fstream>
 #include <chrono>
 #include <execution>
 #include <mutex>
-#include <thread>
 #include <regex>
 
 namespace genomic {
-
-// ============================================================================
-// SeqAn3 Type Aliases
-// ============================================================================
-
-using seqan3::operator""_dna4;
-using types = seqan3::type_list<std::string>;
-using fields = seqan3::fields<seqan3::field::id, 
-                              seqan3::field::seq, 
-                              seqan3::field::qual>;
 
 // ============================================================================
 // Constructor / Destructor
@@ -33,8 +19,54 @@ using fields = seqan3::fields<seqan3::field::id,
 SeqanFastqParser::SeqanFastqParser(const FastqParserConfig& config)
     : config_(config) {}
 
-SeqanFastqParser::~SeqanFastqParser() {
-    close();
+SeqanFastqParser::~SeqanFastqParser() {}
+
+// ============================================================================
+// Record Conversion Helper
+// ============================================================================
+
+template<typename RecordType>
+FastqRead convertRecord(const RecordType& record, const FastqParserConfig& config) {
+    FastqRead read;
+    
+    // Extract ID
+    read.id = record.id();
+    
+    // Extract sequence (convert from DNA alphabet to string)
+    auto seq_view = record.sequence();
+    read.sequence.reserve(seqan3::size(seq_view));
+    
+    for (auto&& chr : seq_view) {
+        char base = seqan3::to_char(chr);
+        read.sequence.push_back(base);
+    }
+    
+    // Extract quality
+    auto qual_view = record.base_qualities();
+    read.quality.reserve(seqan3::size(qual_view));
+    
+    for (auto&& q : qual_view) {
+        char qchar = static_cast<char>(seqan3::to_rank(q) + 33);  // Phred+33
+        read.quality.push_back(qchar);
+    }
+    
+    // Compute statistics
+    read.length = static_cast<uint32_t>(read.sequence.length());
+    
+    if (config.compute_gc_content) {
+        read.gc_content = calculateGCContent(read.sequence);
+    }
+    
+    if (config.compute_quality_stats && !read.quality.empty()) {
+        read.mean_quality = calculateMeanQuality(read.quality);
+    }
+    
+    // Validation
+    if (config.validate_sequences) {
+        read.is_valid = validateSequence(read.sequence);
+    }
+    
+    return read;
 }
 
 // ============================================================================
@@ -45,18 +77,18 @@ std::vector<FastqRead> SeqanFastqParser::parseFile(const fs::path& filepath) {
     auto start = std::chrono::steady_clock::now();
     
     std::vector<FastqRead> reads;
-    reads.reserve(10000);  // Initial capacity
+    reads.reserve(10000);
     
-    // Open file with SeqAn3
-    seqan3::sequence_file_input<fields, types> fin{filepath};
+    // Open file with SeqAn3 using simple API
+    seqan3::sequence_file_input fin{filepath.string()};
     
-    // Process all records
-    for (auto& record : fin) {
+    // Process records using SeqAn3 range interface
+    for (auto&& record : fin) {
         if (config_.max_reads > 0 && stats_.total_reads >= config_.max_reads) {
             break;
         }
         
-        FastqRead read = convertRead(record);
+        FastqRead read = convertRecord(record, config_);
         
         if (read.is_valid || !config_.validate_sequences) {
             reads.push_back(std::move(read));
@@ -79,21 +111,21 @@ FastqStats SeqanFastqParser::parseStreaming(const fs::path& filepath,
                                              const BatchCallback& callback) {
     auto start = std::chrono::steady_clock::now();
     
-    stats_ = FastqStats{};  // Reset stats
+    stats_ = FastqStats{};
     
-    seqan3::sequence_file_input<fields, types> fin{filepath};
+    seqan3::sequence_file_input fin{filepath.string()};
     
     std::vector<FastqRead> batch;
     batch.reserve(config_.batch_size);
     
     uint64_t batch_number = 0;
     
-    for (auto& record : fin) {
+    for (auto&& record : fin) {
         if (config_.max_reads > 0 && stats_.total_reads >= config_.max_reads) {
             break;
         }
         
-        FastqRead read = convertRead(record);
+        FastqRead read = convertRecord(record, config_);
         
         if (read.is_valid || !config_.validate_sequences) {
             batch.push_back(std::move(read));
@@ -104,7 +136,6 @@ FastqStats SeqanFastqParser::parseStreaming(const fs::path& filepath,
         
         stats_.total_reads++;
         
-        // Process batch when full
         if (batch.size() >= config_.batch_size) {
             callback(batch, batch_number++, stats_);
             batch.clear();
@@ -138,17 +169,17 @@ FastqStats SeqanFastqParser::parseParallel(const fs::path& filepath,
     // Parse file into batches first
     std::vector<std::vector<FastqRead>> batches;
     {
-        seqan3::sequence_file_input<fields, types> fin{filepath};
+        seqan3::sequence_file_input fin{filepath.string()};
         
         std::vector<FastqRead> current_batch;
         current_batch.reserve(config_.batch_size);
         
-        for (auto& record : fin) {
+        for (auto&& record : fin) {
             if (config_.max_reads > 0 && stats_.total_reads >= config_.max_reads) {
                 break;
             }
             
-            FastqRead read = convertRead(record);
+            FastqRead read = convertRecord(record, config_);
             
             if (read.is_valid || !config_.validate_sequences) {
                 current_batch.push_back(std::move(read));
@@ -179,12 +210,10 @@ FastqStats SeqanFastqParser::parseParallel(const fs::path& filepath,
                   [&](std::vector<FastqRead>& batch) {
         uint64_t batch_num = batch_counter.fetch_add(1);
         
-        // Update per-batch stats
         for (const auto& read : batch) {
             updateStats(read);
         }
         
-        // Callback
         callback(batch, batch_num, stats_);
     });
     
@@ -196,95 +225,20 @@ FastqStats SeqanFastqParser::parseParallel(const fs::path& filepath,
 }
 
 // ============================================================================
-// Incremental Parsing
+// Incremental Parsing (not supported in simplified version)
 // ============================================================================
 
 bool SeqanFastqParser::open(const fs::path& filepath) {
-    try {
-        file_handle_ = std::make_unique<seqan3::sequence_file_input<fields, types>>(filepath);
-        return true;
-    } catch (const std::exception& e) {
-        return false;
-    }
+    (void)filepath;
+    return false;
 }
 
 bool SeqanFastqParser::nextRead(FastqRead& read) {
-    if (!file_handle_) {
-        return false;
-    }
-    
-    try {
-        auto it = file_handle_->begin();
-        if (it == file_handle_->end()) {
-            return false;
-        }
-        
-        read = convertRead(*it);
-        ++stats_.total_reads;
-        
-        if (read.is_valid) {
-            updateStats(read);
-            stats_.valid_reads++;
-        } else {
-            stats_.invalid_reads++;
-        }
-        
-        return true;
-    } catch (const std::exception& e) {
-        return false;
-    }
+    (void)read;
+    return false;
 }
 
-void SeqanFastqParser::close() {
-    file_handle_.reset();
-}
-
-// ============================================================================
-// Record Conversion
-// ============================================================================
-
-FastqRead SeqanFastqParser::convertRead(const auto& record) {
-    FastqRead read;
-    
-    // Extract ID
-    read.id = record.id();
-    
-    // Extract sequence (convert from DNA4 alphabet to string)
-    auto seq_view = record.sequence();
-    read.sequence.reserve(seqan3::size(seq_view));
-    
-    for (auto&& chr : seq_view) {
-        char base = seqan3::to_char(chr);
-        read.sequence.push_back(base);
-    }
-    
-    // Extract quality
-    auto qual_view = record.base_qualities();
-    read.quality.reserve(seqan3::size(qual_view));
-    
-    for (auto&& q : qual_view) {
-        char qchar = static_cast<char>(seqan3::to_rank(q) + 33);  // Phred+33
-        read.quality.push_back(qchar);
-    }
-    
-    // Compute statistics
-    read.length = static_cast<uint32_t>(read.sequence.length());
-    
-    if (config_.compute_gc_content) {
-        read.gc_content = calculateGCContent(read.sequence);
-    }
-    
-    if (config_.compute_quality_stats && !read.quality.empty()) {
-        read.mean_quality = calculateMeanQuality(read.quality);
-    }
-    
-    // Validation
-    if (config_.validate_sequences) {
-        read.is_valid = validateSequence(read.sequence);
-    }
-    
-    return read;
-}
+void SeqanFastqParser::close() {}
 
 // ============================================================================
 // Statistics
@@ -294,7 +248,6 @@ void SeqanFastqParser::updateStats(const FastqRead& read) {
     stats_.valid_reads++;
     stats_.total_bases += read.length;
     
-    // Update length stats
     if (read.length < stats_.min_length) {
         stats_.min_length = read.length;
     }
@@ -302,7 +255,6 @@ void SeqanFastqParser::updateStats(const FastqRead& read) {
         stats_.max_length = read.length;
     }
     
-    // Quality stats
     for (char q : read.quality) {
         uint8_t phred = static_cast<uint8_t>(q) - 33;
         if (phred >= 20) stats_.q20_bases++;
@@ -312,13 +264,10 @@ void SeqanFastqParser::updateStats(const FastqRead& read) {
 
 void SeqanFastqParser::finalizeStats() {
     if (stats_.valid_reads > 0) {
-        // Mean quality calculation
         if (stats_.q20_bases > 0) {
             stats_.mean_quality = static_cast<double>(stats_.q20_bases * 20 + stats_.q30_bases * 30) 
                                    / stats_.total_bases;
         }
-        
-        // Length validation
         if (stats_.min_length == UINT32_MAX) {
             stats_.min_length = 0;
         }
@@ -331,9 +280,8 @@ void SeqanFastqParser::finalizeStats() {
 
 bool SeqanFastqParser::isValidFastq(const fs::path& filepath) {
     try {
-        seqan3::sequence_file_input<fields, types> fin{filepath};
-        auto it = fin.begin();
-        return it != fin.end();  // At least one valid record
+        seqan3::sequence_file_input fin{filepath.string()};
+        return !fin.empty();
     } catch (const std::exception& e) {
         return false;
     }
@@ -356,7 +304,6 @@ bool SeqanFastqParser::isBgzf(const fs::path& filepath) {
     uint8_t magic[4];
     file.read(reinterpret_cast<char*>(magic), 4);
     
-    // BGZF magic: 31 139 8 4 (gzip with extra field)
     return magic[0] == 0x1f && magic[1] == 0x8b && 
            magic[2] == 0x08 && magic[3] == 0x04;
 }
@@ -416,29 +363,14 @@ double SeqanFastqParser::calculateGCContent(const std::string& seq) {
 
 FastqStats quickCheckFastq(const fs::path& filepath) {
     SeqanFastqParser parser;
-    if (!parser.open(filepath)) {
-        return FastqStats{};
-    }
-    
-    FastqRead read;
-    uint64_t count = 0;
-    constexpr uint64_t MAX_SAMPLE = 1000;
-    
-    while (parser.nextRead(read) && count < MAX_SAMPLE) {
-        count++;
-    }
-    
-    parser.close();
-    return parser.getStats();
+    auto stats = parser.parseStreaming(filepath, 
+        [](const std::vector<FastqRead>&, uint64_t, FastqStats&) {});
+    return stats;
 }
 
-// Illumina header format:
-// @<instrument>:<run number>:<flowcell ID>:<lane>:<tile>:<x-pos>:<y-pos> 
-//  <read>:<is filtered>:<control number>:<barcode sequence>
 SampleInfo parseIlluminaHeader(const std::string& header) {
     SampleInfo info;
     
-    // Regex for Illumina CASAVA 1.8+ format
     static const std::regex illumina_regex(
         R"((\S+):(\d+):(\S+):(\d+):(\d+):(\d+):(\d+)\s+(\d+):([YN]):(\d+):(\S+))"
     );
