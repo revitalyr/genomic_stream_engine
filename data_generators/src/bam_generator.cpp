@@ -155,8 +155,8 @@ Alignment BamGenerator::generateAlignment(size_t index) {
         bool has_errors = (prob_dist_(rng_) < config_.error_rate);
         
         aln.seq = generateReadFromRef(aln.pos, config_.read_length);
-        introduceErrors(aln.seq, aln.qual);
         aln.qual = generateQuality(config_.read_length, has_errors);
+        introduceErrors(aln.seq, aln.qual);
         
         auto cigar_ops = generateCigar(config_.read_length, has_errors);
         aln.cigar = cigarToString(cigar_ops);
@@ -235,8 +235,8 @@ std::pair<Alignment, Alignment> BamGenerator::generatePairedAlignment(size_t ind
         bool has_errors = (prob_dist_(rng_) < config_.error_rate);
         
         aln1.seq = generateReadFromRef(pos1, config_.read_length);
-        introduceErrors(aln1.seq, aln1.qual);
         aln1.qual = generateQuality(config_.read_length, has_errors);
+        introduceErrors(aln1.seq, aln1.qual);
         
         // Read 2 is reverse complement
         aln2.seq = generateReadFromRef(pos2, config_.read_length);
@@ -249,9 +249,9 @@ std::pair<Alignment, Alignment> BamGenerator::generatePairedAlignment(size_t ind
                 case 'G': c = 'C'; break;
             }
         }
-        introduceErrors(aln2.seq, aln2.qual);
         aln2.qual = generateQuality(config_.read_length, has_errors);
         std::reverse(aln2.qual.begin(), aln2.qual.end());
+        introduceErrors(aln2.seq, aln2.qual);
         
         auto cigar_ops = generateCigar(config_.read_length, has_errors);
         aln1.cigar = cigarToString(cigar_ops);
