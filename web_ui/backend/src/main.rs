@@ -18,7 +18,9 @@ use tracing::{info, warn, error};
 use uuid::Uuid;
 
 mod plugin_api;
+mod plugin_api_v2;
 use plugin_api::{PluginManager, ProcessRequest, ProcessResult};
+use plugin_api_v2::PluginManagerV2;
 
 // Request/Response types
 #[derive(Debug, Serialize)]

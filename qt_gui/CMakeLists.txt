@@ -41,9 +41,14 @@ target_link_libraries(genomic_engine_qt6 PRIVATE
     Qt6::Widgets
 )
 
-# Compiler flags
+# Compiler flags for C++20 modules
 if(MSVC)
-    target_compile_options(genomic_engine_qt6 PRIVATE /W4 /std:c++latest /experimental:module)
+    target_compile_options(genomic_engine_qt6 PRIVATE 
+        /W4 /permissive- 
+        /experimental:module /std:c++latest
+    )
+    # Set proper runtime library for Release
+    set_property(TARGET genomic_engine_qt6 PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
 else()
     target_compile_options(genomic_engine_qt6 PRIVATE -Wall -Wextra -std=c++23 -fmodules-ts)
 endif()
