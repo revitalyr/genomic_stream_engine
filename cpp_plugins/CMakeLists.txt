@@ -21,6 +21,20 @@ endif()
 # Include directories
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Link with nlohmann/json (fetched by parent or find_package)
+if(TARGET nlohmann_json::nlohmann_json)
+    target_link_libraries(genomic_engine PRIVATE nlohmann_json::nlohmann_json)
+else()
+    # Fallback: include as header-only
+    include_directories(${nlohmann_json_SOURCE_DIR}/include)
+endif()
+
+# Link with zlib if available
+if(ZLIB_FOUND)
+    target_link_libraries(genomic_engine PRIVATE ZLIB::ZLIB)
+    target_compile_definitions(genomic_engine PRIVATE HAS_ZLIB)
+endif()
+
 # Source files
 set(SOURCES
     src/fastq_parser.cpp
@@ -39,6 +53,18 @@ set(MODULE_SOURCES
 
 # Create shared library for FFI
 add_library(genomic_engine SHARED ${SOURCES} ${MODULE_SOURCES})
+
+# Link dependencies
+if(TARGET nlohmann_json::nlohmann_json)
+    target_link_libraries(genomic_engine PRIVATE nlohmann_json::nlohmann_json)
+elseif(TARGET nlohmann_json)
+    target_link_libraries(genomic_engine PRIVATE nlohmann_json)
+endif()
+
+if(ZLIB_FOUND)
+    target_link_libraries(genomic_engine PRIVATE ZLIB::ZLIB)
+    target_compile_definitions(genomic_engine PRIVATE HAS_ZLIB)
+endif()
 
 # Set C++20 module properties for module interface files
 set_source_files_properties(${MODULE_SOURCES} PROPERTIES

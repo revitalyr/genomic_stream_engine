@@ -419,19 +419,19 @@ sequenceDiagram
                     </div>
                     <div class="mermaid">
 flowchart TD
-    A[API Call] --> B{Function Type}
-    B -->|Lifecycle| C[genomic_engine_create]
-    B -->|Lifecycle| D[genomic_engine_destroy]
-    B -->|Data Loading| E[genomic_engine_load_fastq]
-    B -->|Query| F[genomic_engine_query]
-    B -->|Memory| G[genomic_engine_free_matches]
-    B -->|Access| H[genomic_engine_match_count]
-    B -->|Access| I[genomic_engine_get_match]
-    B -->|Stats| J[genomic_engine_get_read_count]
-    B -->|Stats| K[genomic_engine_get_index_size]
+    A["API Call"] --> B{"Function Type"}
+    B -->|Lifecycle| C["genomic_engine_create"]
+    B -->|Lifecycle| D["genomic_engine_destroy"]
+    B -->|"Data Loading"| E["genomic_engine_load_fastq"]
+    B -->|Query| F["genomic_engine_query"]
+    B -->|Memory| G["genomic_engine_free_matches"]
+    B -->|Access| H["genomic_engine_match_count"]
+    B -->|Access| I["genomic_engine_get_match"]
+    B -->|Stats| J["genomic_engine_get_read_count"]
+    B -->|Stats| K["genomic_engine_get_index_size"]
     
-    C --> L[GenomicEngineHandle]
-    F --> M[MatchArrayHandle]
+    C --> L["GenomicEngineHandle"]
+    F --> M["MatchArrayHandle"]
                     </div>
                 </div>
 
@@ -476,7 +476,7 @@ flowchart TD
                         <tr>
                             <td><code>genomic_engine_get_match(handle, idx, read_id, pos)</code></td>
                             <td>Get match at index</td>
-                            <td>void (out params)</td>
+                            <td><code>void</code> (out: <code>uint32_t*</code>)</td>
                         </tr>
                         <tr>
                             <td><code>genomic_engine_get_read_count(handle)</code></td>
@@ -496,32 +496,26 @@ flowchart TD
             <div id="performance" class="tab-content">
                 <div class="feature-section">
                     <h3>Performance Optimizations</h3>
-                    <p>The system employs multiple optimization techniques to achieve high throughput for genomic data processing.</p>
+                    <p>High-throughput is achieved through a multi-layered optimization strategy, combining hardware-level acceleration with efficient memory management.</p>
                 </div>
 
                 <div class="diagram-container" id="performance-diagram">
-                    <div class="scale-controls">
-                        <button class="scale-btn" data-scale-delta="-10">−</button>
-                        <span class="scale-display">100%</span>
-                        <button class="scale-btn" data-scale-delta="10">+</button>
-                        <button class="scale-btn" data-reset-scale>⟲</button>
-                    </div>
                     <div class="mermaid">
 flowchart TD
-    A[Input Data] --> B[Pre-allocation]
-    B --> C[Cache-Friendly Layout]
-    C --> D[SIMD Processing]
-    D --> E[Parallel Execution]
-    E --> F[Memory Pool]
-    F --> G[Zero-Copy]
-    G --> H[Results]
-    
-    B -->|Reserve capacity| I[No reallocations]
-    C -->|Contiguous memory| J[Cache hits]
-    D -->|AVX2 256-bit| K[4x speedup]
-    E -->|std::execution::par| L[Multi-core]
-    F -->|Reuse buffers| M[Less malloc]
-    G -->|Move semantics| N[No copies]
+    subgraph DataLayer ["1. Memory & I/O"]
+        A["Raw FASTQ File"] -->|"mmap (Zero-Copy)"| B["Virtual Memory Page"]
+    end
+    subgraph IndexLayer ["2. Structure"]
+        B -->|"K-mer Hashing"| C["Cache-Aligned Index"]
+    end
+    subgraph ComputeLayer ["3. Hardware"]
+        C -->|"Parallel std::execution"| D["Multi-core Scaling"]
+        D -->|"AVX2 256-bit Intrinsics"| E["SIMD Register Match"]
+    end
+    E --> F(("MATCH RESULTS"))
+
+    style ComputeLayer fill:#f9f9ff,stroke:#667eea
+    style DataLayer fill:#fff9f4,stroke:#e67e22
                     </div>
                 </div>
 
@@ -578,25 +572,25 @@ flowchart TD
                 </div>
 
                 <div class="diagram-container" id="build-diagram">
-                    <div class="scale-controls">
-                        <button class="scale-btn" data-scale-delta="-10">−</button>
-                        <span class="scale-display">100%</span>
-                        <button class="scale-btn" data-scale-delta="10">+</button>
-                        <button class="scale-btn" data-reset-scale>⟲</button>
-                    </div>
                     <div class="mermaid">
 flowchart TD
-    A[Cargo Build] --> B[build.rs]
-    B --> C[CMake Configure]
-    C --> D[CMake Build]
-    D --> E[C++ Plugins]
-    E --> F[genomic_engine.dll]
-    F --> G[Rust Link]
-    G --> H[genomic_stream_engine.exe]
+    subgraph RUST ["Rust Toolchain"]
+        A["cargo build"] --> B[build.rs]
+        G["Rust Linker"] --> H["genomic_stream_engine.exe"]
+    end
+
+    subgraph CPP ["C++ Toolchain (MSVC/GCC)"]
+        C["cmake configure"] --> D["cmake build"]
+        D --> E["C++ Plugins"]
+        E --> F["genomic_engine.dll"]
+    end
     
-    C --> I[Qt6 CMake]
-    I --> J[Qt GUI Build]
-    J --> K[genomic_engine_qt6.exe]
+    B -.->|invokes| C
+    F -.->|linked by| G
+    
+    C --> I["Qt6 CMake"]
+    I --> J["Qt GUI Build"]
+    J --> K["genomic_engine_qt6.exe"]
                     </div>
                 </div>
 
@@ -642,48 +636,32 @@ flowchart TD
             <div id="deployment" class="tab-content">
                 <div class="feature-section">
                     <h3>Deployment Pipeline</h3>
-                    <p>Deployment consists of three phases: building all components in release mode, copying required DLL dependencies to the executable directory, and configuring the PATH environment variable to include Qt6 binaries.</p>
+                    <p>The transition from build artifacts to a production-ready environment follows a strict validation and dependency resolution path.</p>
                 </div>
 
                 <div class="diagram-container" id="deployment-diagram">
-                    <div class="scale-controls">
-                        <button class="scale-btn" data-scale-delta="-10">−</button>
-                        <span class="scale-display">100%</span>
-                        <button class="scale-btn" data-scale-delta="10">+</button>
-                        <button class="scale-btn" data-reset-scale>⟲</button>
-                    </div>
                     <div class="mermaid">
 flowchart TD
-    A[Source Code] --> B[Build Release]
-    B --> C[C++ Plugins DLL]
-    B --> D[Rust Executable]
-    B --> E[Qt GUI Executable]
+    Start["Source Code"] --> Build["cargo build release"]
+    Build --> Collect["Collect Artifacts"]
     
-    C --> F[Copy DLLs]
-    F --> G[target/release]
-    F --> H[target/debug]
+    subgraph Dependencies ["Dependency Resolution"]
+        WDeploy["windeployqt.exe"] --> QtDLLs["Qt6 Libraries"]
+    end
     
-    D --> G
-    E --> H
-    
-    G --> I[Configure PATH]
-    H --> I
-    
-    I --> J[Qt6 Bin Directory]
-    I --> K[Runtime Environment]
-
-    K --> L[Run Application]
+    Collect --> Dependencies
+    Dependencies --> Test["Smoke Test"]
+    Test --> Pack["ZIP/Installer Packaging"]
                     </div>
                 </div>
 
                 <div class="feature-section">
                     <h3>Deployment Steps</h3>
                     <ul class="feature-list">
-                        <li><strong>Build Release:</strong> Compile all components in release mode with optimizations</li>
-                        <li><strong>Copy DLLs:</strong> Ensure genomic_engine.dll is in target/release or target/debug</li>
-                        <li><strong>Qt Dependencies:</strong> Copy Qt6 DLLs (Core, Gui, Widgets) to executable directory</li>
-                        <li><strong>Platform Plugins:</strong> Include platforms/ directory with qwindows.dll</li>
-                        <li><strong>PATH Configuration:</strong> Add Qt6 bin directory to system PATH</li>
+                        <li><strong>Optimization:</strong> Compile all modules in Release mode with LTO enabled</li>
+                        <li><strong>Artifact Collection:</strong> Aggregate the CLI, GUI, and Plugin binaries into a single distribution folder</li>
+                        <li><strong>Dependency Bundling:</strong> Include required Qt6 libraries (Core, Gui, Widgets) and platform plugins</li>
+                        <li><strong>Environment Setup:</strong> Ensure the application directory is added to the system PATH or run via a launcher script</li>
                         <li><strong>Verify:</strong> Test application launch with sample FASTQ file</li>
                     </ul>
                 </div>
@@ -725,6 +703,47 @@ flowchart TD
         </div>
     </div>
 
-    <script src="mermaid-height-util.js"></script>
+    <script>
+        // Tab Switching Logic
+        document.querySelectorAll('.nav-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.nav-tab, .tab-content').forEach(el => el.classList.remove('active'));
+                tab.classList.add('active');
+                document.getElementById(tab.dataset.target).classList.add('active');
+                mermaid.run();
+            });
+        });
+
+        // Integrated Scaling Logic
+        document.querySelectorAll('.diagram-container').forEach(container => {
+            const controls = document.createElement('div');
+            controls.className = 'scale-controls';
+            controls.innerHTML = `
+                <button class="scale-btn" data-delta="-10">−</button>
+                <span class="scale-display">100%</span>
+                <button class="scale-btn" data-delta="10">+</button>
+                <button class="scale-btn" data-reset>⟲</button>
+            `;
+            container.prepend(controls);
+
+            let scale = 100;
+            const display = controls.querySelector('.scale-display');
+            const svg = () => container.querySelector('svg');
+
+            controls.addEventListener('click', (e) => {
+                const btn = e.target.closest('button');
+                if (!btn) return;
+                
+                if (btn.hasAttribute('data-reset')) scale = 100;
+                else scale += parseInt(btn.dataset.delta);
+                
+                scale = Math.min(Math.max(scale, 20), 300);
+                display.textContent = `${scale}%`;
+                if (svg()) svg().style.transform = `scale(${scale / 100})`;
+            });
+        });
+
+        mermaid.initialize({ startOnLoad: true, theme: 'neutral' });
+    </script>
 </body>
 </html>

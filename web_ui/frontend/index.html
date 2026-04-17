@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Genomic Stream Engine</title>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabulator/5.5.2/css/tabulator.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tabulator/5.5.2/js/tabulator.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+        }
+        
+        .header {
+            background: #2c3e50;
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+        
+        .nav {
+            display: flex;
+            gap: 1rem;
+        }
+        
+        .nav button {
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        
+        .nav button:hover, .nav button.active {
+            background: white;
+            color: #2c3e50;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        .section {
+            background: white;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .section h2 {
+            margin-bottom: 1rem;
+            color: #2c3e50;
+        }
+        
+        .upload-zone {
+            border: 2px dashed #cbd5e0;
+            border-radius: 8px;
+            padding: 3rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: #3498db;
+            background: #f8fafc;
+        }
+        
+        .upload-zone i {
+            font-size: 3rem;
+            color: #cbd5e0;
+            margin-bottom: 1rem;
+        }
+        
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        
+        .control-group label {
+            font-weight: 500;
+            color: #4a5568;
+            font-size: 0.875rem;
+        }
+        
+        select, input[type="number"], input[type="text"] {
+            padding: 0.5rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 4px;
+            font-size: 0.875rem;
+        }
+        
+        button.primary {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+        
+        button.primary:hover {
+            background: #2980b9;
+        }
+        
+        button.secondary {
+            background: #e2e8f0;
+            color: #4a5568;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+        
+        button.secondary:hover {
+            background: #cbd5e0;
+        }
+        
+        .tabs {
+            display: flex;
+            border-bottom: 2px solid #e2e8f0;
+            margin-bottom: 1rem;
+        }
+        
+        .tab {
+            padding: 0.75rem 1.5rem;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+            transition: all 0.2s;
+        }
+        
+        .tab.active {
+            color: #3498db;
+            border-bottom-color: #3498db;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        #plot-area {
+            min-height: 400px;
+        }
+        
+        .status-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #2c3e50;
+            color: white;
+            padding: 0.75rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .progress-bar {
+            width: 200px;
+            height: 4px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        
+        .progress-bar .fill {
+            height: 100%;
+            background: #3498db;
+            transition: width 0.3s;
+            width: 0%;
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1>🧬 Genomic Stream Engine</h1>
+        <nav class="nav">
+            <button class="active" data-section="upload">Upload</button>
+            <button data-section="generate">Generate</button>
+            <button data-section="visualize">Visualize</button>
+            <button data-section="plugins">Plugins</button>
+        </nav>
+    </header>
+
+    <div class="container">
+        <!-- Upload Section -->
+        <section id="upload-section" class="section">
+            <h2>Upload Genomic Data</h2>
+            <div class="upload-zone" id="drop-zone">
+                <div style="font-size: 3rem; margin-bottom: 1rem;">📁</div>
+                <p>Drag & drop FASTQ, BAM, VCF, or FASTA files here</p>
+                <p style="color: #718096; margin-top: 0.5rem;">or click to browse</p>
+                <input type="file" id="file-input" accept=".fastq,.fq,.bam,.vcf,.fasta,.fa,.sam" style="display: none;">
+            </div>
+            <div id="uploaded-files" style="margin-top: 1rem;"></div>
+        </section>
+
+        <!-- Generate Section -->
+        <section id="generate-section" class="section hidden">
+            <h2>Generate Test Data</h2>
+            <div class="controls">
+                <div class="control-group">
+                    <label>Data Type</label>
+                    <select id="generate-type">
+                        <option value="fastq">FASTQ</option>
+                        <option value="bam">BAM</option>
+                        <option value="vcf">VCF</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label>Number of Reads/Variants</label>
+                    <input type="number" id="generate-count" value="1000" min="1" max="1000000">
+                </div>
+                <div class="control-group">
+                    <label>Read Length (for FASTQ)</label>
+                    <input type="number" id="generate-length" value="150" min="20" max="500">
+                </div>
+                <div class="control-group">
+                    <label>Random Seed</label>
+                    <input type="number" id="generate-seed" value="42">
+                </div>
+            </div>
+            <button class="primary" id="generate-btn">Generate Data</button>
+        </section>
+
+        <!-- Visualize Section -->
+        <section id="visualize-section" class="section hidden">
+            <h2>Visualization</h2>
+            <div class="tabs">
+                <div class="tab active" data-viz="histogram">K-mer Histogram</div>
+                <div class="tab" data-viz="coverage">Coverage Plot</div>
+                <div class="tab" data-viz="variants">Variant Table</div>
+                <div class="tab" data-viz="alignment">Alignment</div>
+            </div>
+            <div id="plot-area"></div>
+        </section>
+
+        <!-- Plugins Section -->
+        <section id="plugins-section" class="section hidden">
+            <h2>Available Plugins</h2>
+            <div id="plugin-list"></div>
+        </section>
+    </div>
+
+    <div class="status-bar">
+        <span id="status-text">Ready</span>
+        <div class="progress-bar">
+            <div class="fill" id="progress-fill"></div>
+        </div>
+    </div>
+
+    <script>
+        // Navigation
+        document.querySelectorAll('.nav button').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                
+                const section = btn.dataset.section;
+                document.querySelectorAll('.container > section').forEach(s => s.classList.add('hidden'));
+                document.getElementById(`${section}-section`).classList.remove('hidden');
+            });
+        });
+
+        // File upload
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+        fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+
+        async function handleFiles(files) {
+            for (const file of files) {
+                updateStatus(`Uploading ${file.name}...`);
+                
+                const formData = new FormData();
+                formData.append('file', file);
+                
+                try {
+                    const response = await fetch('/api/upload', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        addUploadedFile(file.name, result.data.job_id);
+                        updateStatus(`Uploaded ${file.name}`);
+                    } else {
+                        updateStatus(`Failed to upload ${file.name}: ${result.error}`);
+                    }
+                } catch (err) {
+                    updateStatus(`Error uploading ${file.name}: ${err.message}`);
+                }
+            }
+        }
+
+        function addUploadedFile(name, jobId) {
+            const container = document.getElementById('uploaded-files');
+            const div = document.createElement('div');
+            div.className = 'file-item';
+            div.innerHTML = `
+                <span>${name}</span>
+                <span class="job-id">${jobId}</span>
+                <button onclick="processFile('${jobId}')">Process</button>
+            `;
+            container.appendChild(div);
+        }
+
+        // Generate data
+        document.getElementById('generate-btn').addEventListener('click', async () => {
+            const type = document.getElementById('generate-type').value;
+            const count = document.getElementById('generate-count').value;
+            const length = document.getElementById('generate-length').value;
+            const seed = document.getElementById('generate-seed').value;
+            
+            updateStatus(`Generating ${type} data...`);
+            setProgress(30);
+            
+            try {
+                const response = await fetch(`/api/generate/${type}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type,
+                        count: parseInt(count),
+                        length: parseInt(length),
+                        seed: parseInt(seed)
+                    })
+                });
+                
+                const result = await response.json();
+                if (result.success) {
+                    updateStatus(`Generation started: ${result.data.message}`);
+                    pollJobStatus(result.data.job_id);
+                } else {
+                    updateStatus(`Generation failed: ${result.error}`);
+                }
+            } catch (err) {
+                updateStatus(`Error: ${err.message}`);
+            }
+            
+            setProgress(0);
+        });
+
+        // Visualization tabs
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                loadVisualization(tab.dataset.viz);
+            });
+        });
+
+        function loadVisualization(type) {
+            const plotArea = document.getElementById('plot-area');
+            
+            // Mock data for demonstration
+            if (type === 'histogram') {
+                const data = [{
+                    x: Array.from({length: 50}, (_, i) => i),
+                    y: Array.from({length: 50}, () => Math.floor(Math.random() * 1000)),
+                    type: 'bar'
+                }];
+                Plotly.newPlot('plot-area', data, {
+                    title: 'K-mer Frequency Histogram',
+                    xaxis: { title: 'K-mer Count' },
+                    yaxis: { title: 'Frequency' }
+                });
+            } else if (type === 'coverage') {
+                const x = Array.from({length: 1000}, (_, i) => i);
+                const y = x.map(i => 30 + Math.sin(i / 100) * 10 + Math.random() * 5);
+                
+                Plotly.newPlot('plot-area', [{
+                    x: x,
+                    y: y,
+                    type: 'scatter',
+                    mode: 'lines',
+                    name: 'Coverage'
+                }], {
+                    title: 'Coverage Plot',
+                    xaxis: { title: 'Position' },
+                    yaxis: { title: 'Coverage Depth' }
+                });
+            } else if (type === 'variants') {
+                const tableData = Array.from({length: 20}, (_, i) => ({
+                    chrom: 'chr1',
+                    pos: 1000000 + i * 1000,
+                    ref: ['A', 'C', 'G', 'T'][Math.floor(Math.random() * 4)],
+                    alt: ['A', 'C', 'G', 'T'][Math.floor(Math.random() * 4)],
+                    qual: Math.floor(Math.random() * 60),
+                    type: Math.random() > 0.8 ? 'INDEL' : 'SNP'
+                }));
+                
+                new Tabulator('#plot-area', {
+                    data: tableData,
+                    columns: [
+                        { title: 'Chrom', field: 'chrom' },
+                        { title: 'Position', field: 'pos' },
+                        { title: 'Ref', field: 'ref' },
+                        { title: 'Alt', field: 'alt' },
+                        { title: 'Quality', field: 'qual' },
+                        { title: 'Type', field: 'type' }
+                    ]
+                });
+            }
+        }
+
+        // Load plugins
+        async function loadPlugins() {
+            try {
+                const response = await fetch('/api/plugins');
+                const result = await response.json();
+                
+                const container = document.getElementById('plugin-list');
+                if (result.success && result.data) {
+                    container.innerHTML = result.data.map(p => `
+                        <div class="plugin-card">
+                            <h3>${p.name}</h3>
+                            <p>v${p.version} - ${p.description}</p>
+                            <div class="capabilities">${p.capabilities.join(', ')}</div>
+                            <button class="secondary" onclick="usePlugin('${p.name}')">Use Plugin</button>
+                        </div>
+                    `).join('');
+                }
+            } catch (err) {
+                console.error('Failed to load plugins:', err);
+            }
+        }
+
+        // Utility functions
+        function updateStatus(text) {
+            document.getElementById('status-text').textContent = text;
+        }
+
+        function setProgress(percent) {
+            document.getElementById('progress-fill').style.width = percent + '%';
+        }
+
+        async function pollJobStatus(jobId) {
+            const check = async () => {
+                try {
+                    const response = await fetch(`/api/jobs/${jobId}`);
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        const status = result.data.status;
+                        updateStatus(`Job ${jobId}: ${status} (${Math.round(result.data.progress * 100)}%)`);
+                        setProgress(result.data.progress * 100);
+                        
+                        if (status === 'completed' || status === 'failed') {
+                            return;
+                        }
+                    }
+                    
+                    setTimeout(check, 1000);
+                } catch (err) {
+                    updateStatus(`Error checking job status: ${err.message}`);
+                }
+            };
+            check();
+        }
+
+        // Initialize
+        loadPlugins();
+        loadVisualization('histogram');
+    </script>
+</body>
+</html>

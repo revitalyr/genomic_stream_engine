@@ -1,0 +1,218 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "default",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "windows-msvc-debug",
+      "inherits": "default",
+      "displayName": "Windows MSVC Debug",
+      "description": "Debug build using MSVC",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "GSE_BUILD_TESTS": "ON",
+        "GSE_BUILD_PLUGINS": "ON",
+        "GSE_BUILD_GENERATORS": "ON",
+        "GSE_USE_SEQAN3": "ON"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "windows-msvc-release",
+      "inherits": "default",
+      "displayName": "Windows MSVC Release",
+      "description": "Release build using MSVC",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "GSE_BUILD_TESTS": "ON",
+        "GSE_BUILD_PLUGINS": "ON",
+        "GSE_BUILD_GENERATORS": "ON",
+        "GSE_USE_SEQAN3": "ON"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "linux-gcc-debug",
+      "inherits": "default",
+      "displayName": "Linux GCC Debug",
+      "description": "Debug build using GCC",
+      "binaryDir": "${sourceDir}/build/debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_COMPILER": "gcc",
+        "CMAKE_CXX_COMPILER": "g++",
+        "GSE_BUILD_TESTS": "ON",
+        "GSE_BUILD_PLUGINS": "ON",
+        "GSE_BUILD_GENERATORS": "ON",
+        "GSE_USE_SEQAN3": "ON",
+        "GSE_ENABLE_SANITIZERS": "ON"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "linux-gcc-release",
+      "inherits": "default",
+      "displayName": "Linux GCC Release",
+      "description": "Release build using GCC",
+      "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_COMPILER": "gcc",
+        "CMAKE_CXX_COMPILER": "g++",
+        "GSE_BUILD_TESTS": "ON",
+        "GSE_BUILD_PLUGINS": "ON",
+        "GSE_BUILD_GENERATORS": "ON",
+        "GSE_USE_SEQAN3": "ON"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "macos-clang-debug",
+      "inherits": "default",
+      "displayName": "macOS Clang Debug",
+      "description": "Debug build using Clang",
+      "binaryDir": "${sourceDir}/build/debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "GSE_BUILD_TESTS": "ON",
+        "GSE_BUILD_PLUGINS": "ON",
+        "GSE_BUILD_GENERATORS": "ON",
+        "GSE_USE_SEQAN3": "ON"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      }
+    },
+    {
+      "name": "macos-clang-release",
+      "inherits": "default",
+      "displayName": "macOS Clang Release",
+      "description": "Release build using Clang",
+      "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "GSE_BUILD_TESTS": "ON",
+        "GSE_BUILD_PLUGINS": "ON",
+        "GSE_BUILD_GENERATORS": "ON",
+        "GSE_USE_SEQAN3": "ON"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      }
+    },
+    {
+      "name": "minimal",
+      "inherits": "default",
+      "displayName": "Minimal Build",
+      "description": "Build without optional dependencies",
+      "binaryDir": "${sourceDir}/build/minimal",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "GSE_BUILD_TESTS": "OFF",
+        "GSE_BUILD_PLUGINS": "ON",
+        "GSE_BUILD_GENERATORS": "ON",
+        "GSE_BUILD_GUI": "OFF",
+        "GSE_USE_SEQAN3": "OFF",
+        "GSE_USE_HTSLIB": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "windows-msvc-debug",
+      "configurePreset": "windows-msvc-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-msvc-release",
+      "configurePreset": "windows-msvc-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "linux-gcc-debug",
+      "configurePreset": "linux-gcc-debug"
+    },
+    {
+      "name": "linux-gcc-release",
+      "configurePreset": "linux-gcc-release"
+    },
+    {
+      "name": "macos-clang-debug",
+      "configurePreset": "macos-clang-debug"
+    },
+    {
+      "name": "macos-clang-release",
+      "configurePreset": "macos-clang-release"
+    },
+    {
+      "name": "minimal",
+      "configurePreset": "minimal"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "default",
+      "hidden": true,
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "stopOnFailure": false
+      }
+    },
+    {
+      "name": "windows-msvc-debug",
+      "inherits": "default",
+      "configurePreset": "windows-msvc-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "linux-gcc-debug",
+      "inherits": "default",
+      "configurePreset": "linux-gcc-debug"
+    }
+  ]
+}

@@ -106,6 +106,53 @@ genomic_stream_engine/
     └── MainWindow.cpp
 ```
 
+## Quick Start
+
+### Build and Run Rust CLI Demo
+
+```cmd
+build.bat
+```
+
+Or manually:
+```bash
+# Build C++ library first
+cd cpp_plugins
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+
+# Build Rust demo
+cd ..
+cargo build --release --features cpp-ffi
+cargo run --release --features cpp-ffi
+```
+
+### Build and Run Qt6 GUI
+
+**Important**: Ensure Qt6 is installed at `D:\work\Qt\6.7.0\msvc2019_64` and added to PATH.
+
+```cmd
+cd qt_gui
+cmake -B build -DQt6_DIR="D:\work\Qt\6.7.0\msvc2019_64\lib\cmake\Qt6" -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+```
+
+**Hints for Qt GUI:**
+- Use Release build configuration to avoid debug/release DLL mismatch issues
+- Qt debug DLLs have 'd' suffix (e.g., Qt6Cored.dll), release DLLs do not
+- Ensure `Qt6_DIR` points to the correct Qt installation (not vcpkg)
+- Copy required Qt DLLs to the executable directory:
+  - Qt6Core.dll, Qt6Gui.dll, Qt6Widgets.dll
+  - All other Qt6*.dll from Qt bin directory
+  - Platform plugins from Qt plugins/platforms to a `platforms` subdirectory
+- Copy `genomic_engine.dll` from `cpp_plugins/build/build` to executable directory
+- Copy `sample.fastq` to executable directory for testing
+
+**Common Issues:**
+- **Exit code 1 with no output**: Usually indicates Qt DLL mismatch or missing dependencies
+- **"Engine is not initialized"**: Check that GenomicEngine constructor is not commented out
+- **DLL loading errors**: Verify all Qt DLLs and platform plugins are present and match the build type
+
 ## Build System
 
 ### Prerequisites
