@@ -79,15 +79,18 @@ std::vector<FastqRead> SeqanFastqParser::parseFile(const fs::path& filepath) {
     std::vector<FastqRead> reads;
     reads.reserve(10000);
     
-    // Open file with SeqAn3 using simple API
-    seqan3::sequence_file_input fin{filepath.string()};
+    // Open file with SeqAn3 - use explicit template args for MSVC
+    using types_t = seqan3::type_list<std::string>;
+    using fields_t = seqan3::fields<seqan3::field::id, seqan3::field::seq, seqan3::field::qual>;
+    seqan3::sequence_file_input<seqan3::sequence_file_input_default_traits_dna, fields_t, types_t> fin{filepath.string()};
     
-    // Process records using SeqAn3 range interface
-    for (auto&& record : fin) {
+    // Process all records using front/pop_front (MSVC compatible)
+    while (!fin.empty()) {
         if (config_.max_reads > 0 && stats_.total_reads >= config_.max_reads) {
             break;
         }
         
+        auto&& record = fin.front();
         FastqRead read = convertRecord(record, config_);
         
         if (read.is_valid || !config_.validate_sequences) {
@@ -98,6 +101,7 @@ std::vector<FastqRead> SeqanFastqParser::parseFile(const fs::path& filepath) {
         }
         
         stats_.total_reads++;
+        fin.pop_front();
     }
     
     auto end = std::chrono::steady_clock::now();
@@ -111,20 +115,23 @@ FastqStats SeqanFastqParser::parseStreaming(const fs::path& filepath,
                                              const BatchCallback& callback) {
     auto start = std::chrono::steady_clock::now();
     
-    stats_ = FastqStats{};
+    stats_ = FastqStats{};  // Reset stats
     
-    seqan3::sequence_file_input fin{filepath.string()};
+    using types_t = seqan3::type_list<std::string>;
+    using fields_t = seqan3::fields<seqan3::field::id, seqan3::field::seq, seqan3::field::qual>;
+    seqan3::sequence_file_input<seqan3::sequence_file_input_default_traits_dna, fields_t, types_t> fin{filepath.string()};
     
     std::vector<FastqRead> batch;
     batch.reserve(config_.batch_size);
     
     uint64_t batch_number = 0;
     
-    for (auto&& record : fin) {
+    while (!fin.empty()) {
         if (config_.max_reads > 0 && stats_.total_reads >= config_.max_reads) {
             break;
         }
         
+        auto&& record = fin.front();
         FastqRead read = convertRecord(record, config_);
         
         if (read.is_valid || !config_.validate_sequences) {
@@ -135,6 +142,7 @@ FastqStats SeqanFastqParser::parseStreaming(const fs::path& filepath,
         }
         
         stats_.total_reads++;
+        fin.pop_front();
         
         if (batch.size() >= config_.batch_size) {
             callback(batch, batch_number++, stats_);
@@ -169,16 +177,19 @@ FastqStats SeqanFastqParser::parseParallel(const fs::path& filepath,
     // Parse file into batches first
     std::vector<std::vector<FastqRead>> batches;
     {
-        seqan3::sequence_file_input fin{filepath.string()};
+        using types_t2 = seqan3::type_list<std::string>;
+        using fields_t2 = seqan3::fields<seqan3::field::id, seqan3::field::seq, seqan3::field::qual>;
+        seqan3::sequence_file_input<seqan3::sequence_file_input_default_traits_dna, fields_t2, types_t2> fin{filepath.string()};
         
         std::vector<FastqRead> current_batch;
         current_batch.reserve(config_.batch_size);
         
-        for (auto&& record : fin) {
+        while (!fin.empty()) {
             if (config_.max_reads > 0 && stats_.total_reads >= config_.max_reads) {
                 break;
             }
             
+            auto&& record = fin.front();
             FastqRead read = convertRecord(record, config_);
             
             if (read.is_valid || !config_.validate_sequences) {
@@ -188,6 +199,7 @@ FastqStats SeqanFastqParser::parseParallel(const fs::path& filepath,
             }
             
             stats_.total_reads++;
+            fin.pop_front();
             
             if (current_batch.size() >= config_.batch_size) {
                 batches.push_back(std::move(current_batch));
@@ -280,7 +292,9 @@ void SeqanFastqParser::finalizeStats() {
 
 bool SeqanFastqParser::isValidFastq(const fs::path& filepath) {
     try {
-        seqan3::sequence_file_input fin{filepath.string()};
+        using types_t = seqan3::type_list<std::string>;
+        using fields_t = seqan3::fields<seqan3::field::id, seqan3::field::seq, seqan3::field::qual>;
+        seqan3::sequence_file_input<seqan3::sequence_file_input_default_traits_dna, fields_t, types_t> fin{filepath.string()};
         return !fin.empty();
     } catch (const std::exception& e) {
         return false;

@@ -12,6 +12,7 @@ option(GSE_BUILD_WEB_BACKEND "Build web UI backend" OFF)
 option(GSE_USE_SEQAN3 "Use SeqAn3 library (auto-download if not found)" ON)
 option(GSE_USE_HTSLIB "Use HTSlib for BAM/VCF (requires system install)" OFF)
 option(GSE_USE_SYSTEM_DEPS "Prefer system-installed dependencies" OFF)
+option(BUILD_PLUGINS_ONLY "Build only C++ plugins (for WSL cross-compilation)" OFF)
 
 # ============================================================================
 # C++ Standard
@@ -144,6 +145,38 @@ if(GSE_BUILD_GUI)
 endif()
 
 # ============================================================================
+# Demo application (SeqAn3 + Robin Hood k-mer)
+# ============================================================================
+if(GSE_USE_SEQAN3 AND TARGET seqan3::seqan3)
+    find_package(Threads REQUIRED)
+    
+    add_executable(demo_seqan_kmer
+        demo/demo_seqan_kmer.cpp
+        cpp_plugins/seqan_kmer/src/seqan_fastq_parser.cpp
+        cpp_plugins/seqan_kmer/src/robin_kmer_index.cpp
+    )
+    target_include_directories(demo_seqan_kmer PRIVATE
+        cpp_plugins/seqan_kmer/include
+    )
+    target_link_libraries(demo_seqan_kmer PRIVATE
+        seqan3::seqan3
+        Threads::Threads
+    )
+    target_compile_features(demo_seqan_kmer PRIVATE cxx_std_20)
+    
+    # Use libc++ with Clang for SeqAn3 compatibility (avoids libstdc++ ranges issues)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        target_compile_options(demo_seqan_kmer PRIVATE -stdlib=libc++)
+        target_link_options(demo_seqan_kmer PRIVATE -stdlib=libc++)
+    endif()
+    
+    set_target_properties(demo_seqan_kmer PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    message(STATUS "Demo: demo_seqan_kmer enabled")
+endif()
+
+# ============================================================================
 # Print configuration summary
 # ============================================================================
 message(STATUS "")
@@ -181,21 +214,42 @@ message(STATUS "===========================================")
 message(STATUS "")
 
 # ============================================================================
+# WSL Plugins-Only Mode
+# ============================================================================
+if(BUILD_PLUGINS_ONLY)
+    message(STATUS "=== WSL PLUGINS-ONLY MODE ===")
+    message(STATUS "Building only C++ plugins for cross-compilation")
+    message(STATUS "Output: target/plugins/")
+    
+    # Override output directory for WSL builds
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/target/plugins)
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/target/plugins)
+    
+    # Force-enable plugins and SeqAn3
+    set(GSE_BUILD_PLUGINS ON)
+    set(GSE_BUILD_GENERATORS OFF)
+    set(GSE_BUILD_TESTS OFF)
+    set(GSE_BUILD_GUI OFF)
+    set(GSE_USE_SEQAN3 ON)
+    set(GSE_USE_HTSLIB ON)
+endif()
+
+# ============================================================================
 # Subdirectories
 # ============================================================================
 if(GSE_BUILD_PLUGINS)
     add_subdirectory(cpp_plugins)
 endif()
 
-if(GSE_BUILD_GENERATORS)
+if(GSE_BUILD_GENERATORS AND NOT BUILD_PLUGINS_ONLY)
     add_subdirectory(data_generators)
 endif()
 
-if(GSE_BUILD_GUI)
+if(GSE_BUILD_GUI AND NOT BUILD_PLUGINS_ONLY)
     add_subdirectory(qt_gui)
 endif()
 
-if(GSE_BUILD_TESTS)
+if(GSE_BUILD_TESTS AND NOT BUILD_PLUGINS_ONLY)
     add_subdirectory(cpp_tests)
 endif()
 

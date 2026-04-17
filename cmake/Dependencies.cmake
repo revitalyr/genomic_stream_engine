@@ -102,16 +102,20 @@ function(fetch_seqan3)
     
     FetchContent_MakeAvailable(seqan3)
     
-    # Create interface library
-    add_library(seqan3::seqan3 INTERFACE IMPORTED)
-    set_target_properties(seqan3::seqan3 PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${seqan3_SOURCE_DIR}/include;${sdsl_SOURCE_DIR}/include"
-        INTERFACE_COMPILE_FEATURES cxx_std_20
-    )
-    
-    if(ZLIB_FOUND)
-        target_link_libraries(seqan3::seqan3 INTERFACE ZLIB::ZLIB)
-        target_compile_definitions(seqan3::seqan3 INTERFACE SEQAN3_HAS_ZLIB)
+    # Create interface library only if not already exists
+    if(NOT TARGET seqan3::seqan3)
+        add_library(seqan3::seqan3 INTERFACE IMPORTED)
+        set_target_properties(seqan3::seqan3 PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${seqan3_SOURCE_DIR}/include;${sdsl_SOURCE_DIR}/include"
+            INTERFACE_COMPILE_FEATURES cxx_std_20
+        )
+        
+        if(ZLIB_FOUND)
+            target_link_libraries(seqan3::seqan3 INTERFACE ZLIB::ZLIB)
+            target_compile_definitions(seqan3::seqan3 INTERFACE SEQAN3_HAS_ZLIB)
+        endif()
+    else()
+        message(STATUS "seqan3::seqan3 target already exists, skipping creation")
     endif()
     
     message(STATUS "SeqAn3 fetched: ${seqan3_SOURCE_DIR}")

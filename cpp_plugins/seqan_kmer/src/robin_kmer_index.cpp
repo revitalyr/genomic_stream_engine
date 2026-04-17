@@ -4,6 +4,7 @@
 #include "robin_kmer_index.h"
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <cstring>
 

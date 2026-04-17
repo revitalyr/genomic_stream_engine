@@ -5,6 +5,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include "seqan_fastq_parser.h"
+#include "robin_kmer_index.h"
 #include <filesystem>
 #include <fstream>
 #include <sstream>
