@@ -81,11 +81,13 @@ if(GSE_USE_SEQAN3)
 endif()
 
 # ============================================================================
-# Dependencies - GoogleTest (for tests)
+# Dependencies - Catch2 v3 (for tests)
 # ============================================================================
 if(GSE_BUILD_TESTS)
-    fetch_googletest()
+    fetch_catch2()
     enable_testing()
+    # Include Catch2 extras for catch_discover_tests
+    list(APPEND CMAKE_MODULE_PATH ${Catch2_SOURCE_DIR}/extras)
 endif()
 
 # ============================================================================

@@ -100,26 +100,29 @@ function(fetch_sdsl)
 endfunction()
 
 # ============================================================================
-# GoogleTest - Testing framework
+# Catch2 v3 - Testing framework
 # ============================================================================
-function(fetch_googletest)
-    message(STATUS "Fetching GoogleTest...")
+function(fetch_catch2)
+    message(STATUS "Fetching Catch2 v3...")
     
     FetchContent_Declare(
-        googletest
-        GIT_REPOSITORY https://github.com/google/googletest.git
-        GIT_TAG v1.14.0
+        Catch2
+        GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+        GIT_TAG v3.5.2
         GIT_SHALLOW TRUE
     )
     
     # Configure options
-    set(gtest_build_tests OFF CACHE INTERNAL "")
-    set(gtest_build_samples OFF CACHE INTERNAL "")
-    set(gtest_disable_pthreads ON CACHE INTERNAL "")
+    set(CATCH_INSTALL_DOCS OFF CACHE INTERNAL "")
+    set(CATCH_INSTALL_EXTRAS OFF CACHE INTERNAL "")
+    set(CATCH_BUILD_TESTING OFF CACHE INTERNAL "")
     
-    FetchContent_MakeAvailable(googletest)
+    FetchContent_MakeAvailable(Catch2)
     
-    message(STATUS "GoogleTest fetched: ${googletest_SOURCE_DIR}")
+    # Include Catch2 CMake module for test discovery
+    list(APPEND CMAKE_MODULE_PATH ${Catch2_SOURCE_DIR}/extras)
+    
+    message(STATUS "Catch2 v3 fetched: ${Catch2_SOURCE_DIR}")
 endfunction()
 
 # ============================================================================

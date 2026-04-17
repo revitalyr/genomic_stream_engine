@@ -4,6 +4,7 @@
 #include <iomanip>
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 namespace genomic {
 
@@ -84,7 +85,7 @@ void FastqGenerator::introduceErrors(std::string& sequence, std::string& quality
         // Substitution error
         if (error_dist_(rng_) < config_.snp_rate) {
             sequence[i] = randomBase();
-            quality[i] = static_cast<char>(std::clamp(config_.base_quality_mean / 2, 10, 41) + 33);
+            quality[i] = static_cast<char>(std::clamp(static_cast<int>(config_.base_quality_mean / 2), 10, 41) + 33);
             ++total_errors_;
         }
         
