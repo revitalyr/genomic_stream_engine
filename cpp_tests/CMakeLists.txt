@@ -5,6 +5,7 @@ cmake_minimum_required(VERSION 3.20)
 
 # Include directories
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../cpp_plugins/include)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../cpp_plugins/seqan_kmer/include)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../data_generators/include)
 
 # Source files for the library under test
@@ -16,6 +17,10 @@ set(LIBRARY_SOURCES
     # ../cpp_plugins/src/kmer_index.cpp
     # ../cpp_plugins/src/genomic_engine.cpp
     # ../cpp_plugins/src/ffi_interface.cpp
+    
+    # SeqAn3-based FASTQ parser and k-mer index
+    ../cpp_plugins/seqan_kmer/src/seqan_fastq_parser.cpp
+    ../cpp_plugins/seqan_kmer/src/robin_kmer_index.cpp
     
     # Data generators (for testing)
     ../data_generators/src/fastq_generator.cpp
@@ -32,6 +37,7 @@ set(TEST_SOURCES
     test_data_generators.cpp
     test_vcf_generator.cpp
     test_bam_generator.cpp
+    test_seqan_fastq.cpp
 )
 
 # Create test executable
