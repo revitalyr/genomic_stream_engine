@@ -1,9 +1,35 @@
 cmake_minimum_required(VERSION 3.20)
 project(genomic_engine_plugins VERSION 0.1.0 LANGUAGES CXX)
 
-# Skip C++ modules build for clang-cl on Windows only
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND MSVC)
-    message(STATUS "Skipping C++20 modules plugins for clang-cl")
+# ============================================================================
+# Platform Detection (inherit from parent or detect locally)
+# ============================================================================
+if(NOT DEFINED BUILD_ON_WSL)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        if(EXISTS "/proc/sys/fs/binfmt_misc/WSLInterop" OR EXISTS "/mnt/c/Windows")
+            set(BUILD_ON_WSL TRUE)
+            set(BUILD_ON_WINDOWS FALSE)
+        else()
+            set(BUILD_ON_WSL FALSE)
+            set(BUILD_ON_WINDOWS FALSE)
+        endif()
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+        set(BUILD_ON_WSL FALSE)
+        set(BUILD_ON_WINDOWS TRUE)
+    endif()
+endif()
+
+message(STATUS "cpp_plugins: BUILD_ON_WSL = ${BUILD_ON_WSL}")
+message(STATUS "cpp_plugins: BUILD_ON_WINDOWS = ${BUILD_ON_WINDOWS}")
+
+# C++20 modules disabled - use traditional headers (modules TS requires complex dependency management)
+if(BUILD_ON_WSL)
+    message(STATUS "WSL: Using traditional headers (C++20 modules disabled)")
+endif()
+
+# Skip C++ modules build for Windows (MSVC or clang-cl)
+if(BUILD_ON_WINDOWS)
+    message(STATUS "Skipping C++20 modules plugins on Windows — use WSL build")
     return()
 endif()
 
@@ -12,20 +38,28 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Compiler flags for modern C++ and performance
-if(MSVC)
-    add_compile_options(/W4 /std:c++latest /experimental:module)
-    if(CMAKE_BUILD_TYPE STREQUAL "Release")
-        add_compile_options(/O2)
+if(BUILD_ON_WSL)
+    # WSL build — use GCC or Clang with traditional headers
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        message(STATUS "WSL + Clang: traditional header build")
+        add_compile_options(-Wall -Wextra -std=c++20)
+    else()
+        # GCC
+        message(STATUS "WSL + GCC: traditional header build")
+        add_compile_options(-Wall -Wextra -std=c++20)
     endif()
-elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    # Clang with proper C++20 modules support
-    add_compile_options(-Wall -Wextra -std=c++20 -fmodules)
     if(CMAKE_BUILD_TYPE STREQUAL "Release")
         add_compile_options(-O3 -march=native)
     endif()
+elseif(MSVC)
+    # Windows MSVC (should not reach here due to return() above)
+    add_compile_options(/W4 /std:c++latest)
+    if(CMAKE_BUILD_TYPE STREQUAL "Release")
+        add_compile_options(/O2)
+    endif()
 else()
-    # GCC or other compilers
-    add_compile_options(-Wall -Wextra -std=c++20 -fmodules-ts)
+    # Native Linux or other
+    add_compile_options(-Wall -Wextra -std=c++20)
     if(CMAKE_BUILD_TYPE STREQUAL "Release")
         add_compile_options(-O3 -march=native)
     endif()
@@ -42,16 +76,20 @@ set(SOURCES
     src/ffi_interface.cpp
 )
 
-# Module interface files
+# Module interface files (ISO C++20 .mpp format)
 set(MODULE_SOURCES
-    include/genomic_data.ixx
-    include/fastq_parser.ixx
-    include/kmer_index.ixx
-    include/genomic_engine.ixx
+    include/genomic_data.mpp
+    include/fastq_parser.mpp
+    include/kmer_index.mpp
+    include/genomic_engine.mpp
+    include/ffi_interface.mpp
 )
 
-# Create shared library for FFI
-add_library(genomic_engine SHARED ${SOURCES} ${MODULE_SOURCES})
+# Create shared library for FFI (using traditional headers, not modules)
+add_library(genomic_engine SHARED ${SOURCES})
+foreach(m ${MODULE_SOURCES})
+    set_source_files_properties(${m} PROPERTIES HEADER_FILE_ONLY TRUE)
+endforeach()
 
 # Link dependencies
 if(TARGET nlohmann_json::nlohmann_json)
@@ -65,22 +103,24 @@ if(ZLIB_FOUND)
     target_compile_definitions(genomic_engine PRIVATE HAS_ZLIB)
 endif()
 
-# Set C++20 module properties for module interface files
-set_source_files_properties(${MODULE_SOURCES} PROPERTIES
-    CXX_STANDARD 20
-    CXX_STANDARD_REQUIRED ON
-    CXX_EXTENSIONS OFF
-    COMPILE_FLAGS "/experimental:module"
-)
+# Set C++20 module properties for module interface files (MSVC only)
+if(MSVC)
+    set_source_files_properties(${MODULE_SOURCES} PROPERTIES
+        CXX_STANDARD 20
+        CXX_STANDARD_REQUIRED ON
+        CXX_EXTENSIONS OFF
+        COMPILE_FLAGS "/experimental:module"
+    )
 
-# Set module implementation file properties
-set_source_files_properties(
-    src/fastq_parser.cpp
-    src/kmer_index.cpp
-    src/genomic_engine.cpp
-    PROPERTIES
-    COMPILE_FLAGS "/experimental:module"
-)
+    # Set module implementation file properties (MSVC only)
+    set_source_files_properties(
+        src/fastq_parser.cpp
+        src/kmer_index.cpp
+        src/genomic_engine.cpp
+        PROPERTIES
+        COMPILE_FLAGS "/experimental:module"
+    )
+endif()
 
 # Set output directory
 set_target_properties(genomic_engine PROPERTIES

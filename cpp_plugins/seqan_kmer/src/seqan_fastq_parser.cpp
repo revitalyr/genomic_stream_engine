@@ -80,7 +80,7 @@ std::vector<FastqRead> SeqanFastqParser::parseFile(const fs::path& filepath) {
     reads.reserve(10000);
     
     // Open file with SeqAn3 - use explicit template args for MSVC
-    using types_t = seqan3::type_list<std::string>;
+    using types_t = seqan3::type_list<seqan3::format_fasta, seqan3::format_fastq>;
     using fields_t = seqan3::fields<seqan3::field::id, seqan3::field::seq, seqan3::field::qual>;
     seqan3::sequence_file_input<seqan3::sequence_file_input_default_traits_dna, fields_t, types_t> fin{filepath.string()};
     
@@ -116,8 +116,8 @@ FastqStats SeqanFastqParser::parseStreaming(const fs::path& filepath,
     auto start = std::chrono::steady_clock::now();
     
     stats_ = FastqStats{};  // Reset stats
-    
-    using types_t = seqan3::type_list<std::string>;
+
+    using types_t = seqan3::type_list<seqan3::format_fasta, seqan3::format_fastq>;
     using fields_t = seqan3::fields<seqan3::field::id, seqan3::field::seq, seqan3::field::qual>;
     seqan3::sequence_file_input<seqan3::sequence_file_input_default_traits_dna, fields_t, types_t> fin{filepath.string()};
     
@@ -177,7 +177,7 @@ FastqStats SeqanFastqParser::parseParallel(const fs::path& filepath,
     // Parse file into batches first
     std::vector<std::vector<FastqRead>> batches;
     {
-        using types_t2 = seqan3::type_list<std::string>;
+        using types_t2 = seqan3::type_list<seqan3::format_fasta, seqan3::format_fastq>;
         using fields_t2 = seqan3::fields<seqan3::field::id, seqan3::field::seq, seqan3::field::qual>;
         seqan3::sequence_file_input<seqan3::sequence_file_input_default_traits_dna, fields_t2, types_t2> fin{filepath.string()};
         
@@ -292,7 +292,7 @@ void SeqanFastqParser::finalizeStats() {
 
 bool SeqanFastqParser::isValidFastq(const fs::path& filepath) {
     try {
-        using types_t = seqan3::type_list<std::string>;
+        using types_t = seqan3::type_list<seqan3::format_fasta, seqan3::format_fastq>;
         using fields_t = seqan3::fields<seqan3::field::id, seqan3::field::seq, seqan3::field::qual>;
         seqan3::sequence_file_input<seqan3::sequence_file_input_default_traits_dna, fields_t, types_t> fin{filepath.string()};
         return !fin.empty();

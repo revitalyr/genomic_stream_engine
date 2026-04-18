@@ -1,7 +1,6 @@
-module fastq_parser;
-
-import <stdexcept>;
-import <fstream>;
+#include "fastq_parser.h"
+#include <stdexcept>
+#include <fstream>
 
 // Constructor implementation
 FastqParser::FastqParser(const std::string& filename)

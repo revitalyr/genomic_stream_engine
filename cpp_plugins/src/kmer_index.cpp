@@ -1,8 +1,7 @@
-module kmer_index;
-
-import <algorithm>;
-import <execution>;
-import <immintrin.h>;
+#include "kmer_index.h"
+#include <algorithm>
+#include <execution>
+#include <immintrin.h>
 
 // Constructor implementation
 KmerIndex::KmerIndex(size_t k) : kmer_size(k) {

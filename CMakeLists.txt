@@ -1,5 +1,62 @@
 cmake_minimum_required(VERSION 3.20)
+
 project(genomic_stream_engine VERSION 0.1.0 LANGUAGES CXX)
+
+# ============================================================================
+# Platform Detection (Windows vs WSL)
+# ============================================================================
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    set(BUILD_ON_WINDOWS TRUE)
+    set(BUILD_ON_WSL FALSE)
+    message(STATUS "Platform: Windows (MSVC)")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # Detect WSL specifically
+    if(EXISTS "/proc/sys/fs/binfmt_misc/WSLInterop" OR EXISTS "/mnt/c/Windows")
+        set(BUILD_ON_WINDOWS FALSE)
+        set(BUILD_ON_WSL TRUE)
+        message(STATUS "Platform: WSL (Linux subsystem)")
+    else()
+        set(BUILD_ON_WINDOWS FALSE)
+        set(BUILD_ON_WSL FALSE)
+        message(STATUS "Platform: Native Linux")
+    endif()
+endif()
+
+message(STATUS "CMAKE_SYSTEM_NAME = ${CMAKE_SYSTEM_NAME}")
+message(STATUS "BUILD_ON_WINDOWS = ${BUILD_ON_WINDOWS}")
+message(STATUS "BUILD_ON_WSL = ${BUILD_ON_WSL}")
+
+# ============================================================================
+# C++20 modules are now enabled on all platforms
+# ============================================================================
+set(SEQAN3_DISABLE_COMPILER_CHECK ON CACHE BOOL "Disable SeqAn3 compiler check")
+
+
+# ============================================================================
+# Clean up flags based on platform
+# ============================================================================
+if(BUILD_ON_WSL)
+    message(STATUS "WSL detected — removing MSVC flags")
+    foreach(flag_var
+        CMAKE_CXX_FLAGS CMAKE_CXX_FLAGS_DEBUG CMAKE_CXX_FLAGS_RELEASE
+        CMAKE_CXX_FLAGS_MINSIZEREL CMAKE_CXX_FLAGS_RELWITHDEBINFO)
+        string(REPLACE "/experimental:module" "" ${flag_var} "${${flag_var}}")
+        string(REPLACE "/fmodules" "" ${flag_var} "${${flag_var}}")
+        string(REPLACE "/std:c++latest" "" ${flag_var} "${${flag_var}}")
+    endforeach()
+    # Force C++20 for SeqAn3 compatibility in WSL
+    set(CMAKE_CXX_STANDARD 20)
+elseif(BUILD_ON_WINDOWS)
+    message(STATUS "Windows detected — removing GCC/Clang flags")
+    foreach(flag_var
+        CMAKE_CXX_FLAGS CMAKE_CXX_FLAGS_DEBUG CMAKE_CXX_FLAGS_RELEASE
+        CMAKE_CXX_FLAGS_MINSIZEREL CMAKE_CXX_FLAGS_RELWITHDEBINFO)
+        string(REPLACE "-fPIC" "" ${flag_var} "${${flag_var}}")
+        string(REPLACE "-fmodules" "" ${flag_var} "${${flag_var}}")
+        string(REPLACE "-stdlib=libc++" "" ${flag_var} "${${flag_var}}")
+        string(REPLACE "-fmodules-ts" "" ${flag_var} "${${flag_var}}")
+    endforeach()
+endif()
 
 # ============================================================================
 # CMake Options
@@ -145,36 +202,29 @@ if(GSE_BUILD_GUI)
 endif()
 
 # ============================================================================
-# Demo application (SeqAn3 + Robin Hood k-mer)
+# Demo application (Traditional parser)
 # ============================================================================
-if(GSE_USE_SEQAN3 AND TARGET seqan3::seqan3)
-    find_package(Threads REQUIRED)
-    
-    add_executable(demo_seqan_kmer
-        demo/demo_seqan_kmer.cpp
-        cpp_plugins/seqan_kmer/src/seqan_fastq_parser.cpp
-        cpp_plugins/seqan_kmer/src/robin_kmer_index.cpp
-    )
-    target_include_directories(demo_seqan_kmer PRIVATE
-        cpp_plugins/seqan_kmer/include
-    )
-    target_link_libraries(demo_seqan_kmer PRIVATE
-        seqan3::seqan3
-        Threads::Threads
-    )
-    target_compile_features(demo_seqan_kmer PRIVATE cxx_std_20)
-    
-    # Use libc++ with Clang for SeqAn3 compatibility (avoids libstdc++ ranges issues)
-    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-        target_compile_options(demo_seqan_kmer PRIVATE -stdlib=libc++)
-        target_link_options(demo_seqan_kmer PRIVATE -stdlib=libc++)
-    endif()
-    
-    set_target_properties(demo_seqan_kmer PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
-    )
-    message(STATUS "Demo: demo_seqan_kmer enabled")
-endif()
+find_package(Threads REQUIRED)
+
+add_executable(demo_simple
+    demo/demo_simple.cpp
+    cpp_plugins/src/fastq_parser.cpp
+    cpp_plugins/src/kmer_index.cpp
+    cpp_plugins/src/genomic_engine.cpp
+)
+target_include_directories(demo_simple PRIVATE
+    cpp_plugins/include
+)
+target_link_libraries(demo_simple PRIVATE
+    Threads::Threads
+    ZLIB::ZLIB
+)
+target_compile_features(demo_simple PRIVATE cxx_std_20)
+
+set_target_properties(demo_simple PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+message(STATUS "Demo: demo_simple enabled")
 
 # ============================================================================
 # Print configuration summary
