@@ -68,8 +68,8 @@ pub struct PluginContextV2 {
     
     // Config
     pub get_config: Option<unsafe extern "C" fn(ctx: ContextHandle, key: *const c_char) -> *const c_char>,
-    pub set_config: Option<unsafe extern "C" fn(ctx: ContextHandle, key: *const c_char, value: *const c_char) -> i32,
-    
+    pub set_config: Option<unsafe extern "C" fn(ctx: ContextHandle, key: *const c_char, value: *const c_char) -> i32>,
+
     // Temp files
     pub temp_file: Option<unsafe extern "C" fn(ctx: ContextHandle, prefix: *const c_char) -> *const c_char>,
     pub temp_cleanup: Option<unsafe extern "C" fn(ctx: ContextHandle, path: *const c_char)>,

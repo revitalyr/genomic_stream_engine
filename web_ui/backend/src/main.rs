@@ -9,6 +9,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::collections::HashMap;
+use std::process::Command;
 use tempfile::NamedTempFile;
 use tokio::fs;
 use tokio::io::AsyncWriteExt;
@@ -46,7 +47,7 @@ struct GenerateResponse {
 }
 
 #[derive(Debug, Deserialize)]
-struct ProcessRequest {
+struct ProcessRequestWeb {
     plugin: String,
     options: Option<HashMap<String, serde_json::Value>>,
 }
@@ -59,12 +60,13 @@ struct PluginInfo {
     capabilities: Vec<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 struct JobStatus {
     job_id: String,
     status: String,
     progress: f32,
     result: Option<serde_json::Value>,
+    error: Option<String>,
 }
 
 // App state
@@ -125,7 +127,7 @@ async fn main() -> Result<()> {
         // Job status
         .route("/api/jobs/:id", get(get_job_status))
         // Serve static files (frontend)
-        .fallback_service(ServeDir::new("../frontend/dist"))
+        .fallback_service(ServeDir::new("../frontend"))
         .layer(cors)
         .layer(tower_http::trace::TraceLayer::new_for_http())
         .with_state(app_state);
@@ -256,19 +258,75 @@ async fn generate_fastq(
     Json(req): Json<GenerateRequest>,
 ) -> impl IntoResponse {
     let job_id = Uuid::new_v4().to_string();
-    
+    let output_file = state.uploads_dir.join(format!("{}.fastq", job_id));
+
     // Create job status
     let status = JobStatus {
         job_id: job_id.clone(),
         status: "processing".to_string(),
         progress: 0.0,
         result: None,
+        error: None,
     };
-    
     state.jobs.lock().await.insert(job_id.clone(), status);
-    
-    // TODO: Actually run generation
-    
+
+    // Spawn background task to run generation
+    let state_clone = state.clone();
+    let job_id_clone = job_id.clone();
+    tokio::spawn(async move {
+        let count = req.count;
+        let length = req.length.unwrap_or(150);
+        let seed = req.seed.unwrap_or(42);
+
+        // Update progress
+        {
+            let mut jobs = state_clone.jobs.lock().await;
+            if let Some(status) = jobs.get_mut(&job_id_clone) {
+                status.progress = 0.2;
+            }
+        }
+
+        // Run C++ generator
+        let generator_path = "../../build/data_generators/bin/Release/generator_cli.exe";
+        let result = Command::new(generator_path)
+            .arg("generate-fastq")
+            .arg("-o")
+            .arg(&output_file)
+            .arg("-n")
+            .arg(&count.to_string())
+            .arg("-l")
+            .arg(&length.to_string())
+            .arg("-s")
+            .arg(&seed.to_string())
+            .output();
+
+        match result {
+            Ok(output) => {
+                let mut jobs = state_clone.jobs.lock().await;
+                if let Some(status) = jobs.get_mut(&job_id_clone) {
+                    if output.status.success() {
+                        status.status = "completed".to_string();
+                        status.progress = 1.0;
+                        status.result = Some(serde_json::json!({
+                            "file_path": output_file.to_string_lossy(),
+                            "output": String::from_utf8_lossy(&output.stdout).to_string()
+                        }));
+                    } else {
+                        status.status = "failed".to_string();
+                        status.error = Some(format!("Generator failed: {}", String::from_utf8_lossy(&output.stderr)));
+                    }
+                }
+            }
+            Err(e) => {
+                let mut jobs = state_clone.jobs.lock().await;
+                if let Some(status) = jobs.get_mut(&job_id_clone) {
+                    status.status = "failed".to_string();
+                    status.error = Some(format!("Failed to run generator: {}", e));
+                }
+            }
+        }
+    });
+
     Json(ApiResponse {
         success: true,
         data: Some(GenerateResponse {
@@ -284,7 +342,64 @@ async fn generate_bam(
     Json(req): Json<GenerateRequest>,
 ) -> impl IntoResponse {
     let job_id = Uuid::new_v4().to_string();
-    
+    let output_file = state.uploads_dir.join(format!("{}.sam", job_id));
+
+    let status = JobStatus {
+        job_id: job_id.clone(),
+        status: "processing".to_string(),
+        progress: 0.0,
+        result: None,
+        error: None,
+    };
+    state.jobs.lock().await.insert(job_id.clone(), status);
+
+    let state_clone = state.clone();
+    let job_id_clone = job_id.clone();
+    tokio::spawn(async move {
+        let count = req.count;
+        let length = req.length.unwrap_or(150);
+        let seed = req.seed.unwrap_or(42);
+
+        let generator_path = "../../build/data_generators/bin/Release/generator_cli.exe";
+        let result = Command::new(generator_path)
+            .arg("generate-bam")
+            .arg("-o")
+            .arg(&output_file)
+            .arg("-n")
+            .arg(&count.to_string())
+            .arg("-l")
+            .arg(&length.to_string())
+            .arg("-s")
+            .arg(&seed.to_string())
+            .output();
+
+        match result {
+            Ok(output) => {
+                let mut jobs = state_clone.jobs.lock().await;
+                if let Some(status) = jobs.get_mut(&job_id_clone) {
+                    if output.status.success() {
+                        status.status = "completed".to_string();
+                        status.progress = 1.0;
+                        status.result = Some(serde_json::json!({
+                            "file_path": output_file.to_string_lossy(),
+                            "output": String::from_utf8_lossy(&output.stdout).to_string()
+                        }));
+                    } else {
+                        status.status = "failed".to_string();
+                        status.error = Some(format!("Generator failed: {}", String::from_utf8_lossy(&output.stderr)));
+                    }
+                }
+            }
+            Err(e) => {
+                let mut jobs = state_clone.jobs.lock().await;
+                if let Some(status) = jobs.get_mut(&job_id_clone) {
+                    status.status = "failed".to_string();
+                    status.error = Some(format!("Failed to run generator: {}", e));
+                }
+            }
+        }
+    });
+
     Json(ApiResponse {
         success: true,
         data: Some(GenerateResponse {
@@ -300,7 +415,61 @@ async fn generate_vcf(
     Json(req): Json<GenerateRequest>,
 ) -> impl IntoResponse {
     let job_id = Uuid::new_v4().to_string();
-    
+    let output_file = state.uploads_dir.join(format!("{}.vcf", job_id));
+
+    let status = JobStatus {
+        job_id: job_id.clone(),
+        status: "processing".to_string(),
+        progress: 0.0,
+        result: None,
+        error: None,
+    };
+    state.jobs.lock().await.insert(job_id.clone(), status);
+
+    let state_clone = state.clone();
+    let job_id_clone = job_id.clone();
+    tokio::spawn(async move {
+        let count = req.count;
+        let seed = req.seed.unwrap_or(42);
+
+        let generator_path = "../../build/data_generators/bin/Release/generator_cli.exe";
+        let result = Command::new(generator_path)
+            .arg("generate-vcf")
+            .arg("-o")
+            .arg(&output_file)
+            .arg("-n")
+            .arg(&count.to_string())
+            .arg("-s")
+            .arg(&seed.to_string())
+            .output();
+
+        match result {
+            Ok(output) => {
+                let mut jobs = state_clone.jobs.lock().await;
+                if let Some(status) = jobs.get_mut(&job_id_clone) {
+                    if output.status.success() {
+                        status.status = "completed".to_string();
+                        status.progress = 1.0;
+                        status.result = Some(serde_json::json!({
+                            "file_path": output_file.to_string_lossy(),
+                            "output": String::from_utf8_lossy(&output.stdout).to_string()
+                        }));
+                    } else {
+                        status.status = "failed".to_string();
+                        status.error = Some(format!("Generator failed: {}", String::from_utf8_lossy(&output.stderr)));
+                    }
+                }
+            }
+            Err(e) => {
+                let mut jobs = state_clone.jobs.lock().await;
+                if let Some(status) = jobs.get_mut(&job_id_clone) {
+                    status.status = "failed".to_string();
+                    status.error = Some(format!("Failed to run generator: {}", e));
+                }
+            }
+        }
+    });
+
     Json(ApiResponse {
         success: true,
         data: Some(GenerateResponse {
@@ -313,28 +482,28 @@ async fn generate_vcf(
 
 async fn process_kmer(
     State(state): State<Arc<AppState>>,
-    Json(req): Json<ProcessRequest>,
+    Json(req): Json<ProcessRequestWeb>,
 ) -> impl IntoResponse {
     process_with_plugin(state, "seqan_kmer", req).await
 }
 
 async fn process_coverage(
     State(state): State<Arc<AppState>>,
-    Json(req): Json<ProcessRequest>,
+    Json(req): Json<ProcessRequestWeb>,
 ) -> impl IntoResponse {
     process_with_plugin(state, "htslib_coverage", req).await
 }
 
 async fn process_alignment(
     State(state): State<Arc<AppState>>,
-    Json(req): Json<ProcessRequest>,
+    Json(req): Json<ProcessRequestWeb>,
 ) -> impl IntoResponse {
     process_with_plugin(state, "seqan_alignment", req).await
 }
 
 async fn process_variants(
     State(state): State<Arc<AppState>>,
-    Json(req): Json<ProcessRequest>,
+    Json(req): Json<ProcessRequestWeb>,
 ) -> impl IntoResponse {
     process_with_plugin(state, "vcf_stats", req).await
 }
@@ -342,7 +511,7 @@ async fn process_variants(
 async fn process_with_plugin(
     state: Arc<AppState>,
     plugin_name: &str,
-    req: ProcessRequest,
+    req: ProcessRequestWeb,
 ) -> impl IntoResponse {
     let manager = state.plugin_manager.lock().await;
     
@@ -374,11 +543,11 @@ async fn get_job_status(
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     let jobs = state.jobs.lock().await;
-    
+
     match jobs.get(&id) {
         Some(status) => Json(ApiResponse {
             success: true,
-            data: Some(status),
+            data: Some(status.clone()),
             error: None,
         }),
         None => Json(ApiResponse {
