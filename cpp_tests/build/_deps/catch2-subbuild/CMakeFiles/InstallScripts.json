@@ -1,7 +1,0 @@
-{
-	"InstallScripts" : 
-	[
-		"D:/work/Projects/GenomicStreamEngine/genomic_stream_engine/cpp_tests/build/_deps/catch2-subbuild/cmake_install.cmake"
-	],
-	"Parallel" : false
-}
