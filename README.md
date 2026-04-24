@@ -1,254 +1,218 @@
 # GenomicStreamEngine
 
-In-memory genomic data processing engine with Rust frontend and C++23 plugin backend.
+A high-performance in-memory genomic data processing engine with a Rust frontend and C++23 plugin backend. Features include FASTQ parsing, k-mer indexing, pattern matching, and a modern web UI for data visualization.
+
+## Features
+
+- **FASTQ Parsing**: Streaming line-by-line parser for standard FASTQ format
+- **K-mer Indexing**: Hash-based indexing for O(1) average-case pattern lookup
+- **Pattern Matching**: Exact k-mer matching with position tracking
+- **Web UI**: Modern browser-based interface with drag-and-drop file upload
+- **Data Generation**: Built-in tools for generating synthetic FASTQ, BAM, and VCF data
+- **Plugin Architecture**: Extensible C++ plugin system for custom analysis tools
+- **Cross-Language FFI**: Seamless integration between Rust and C++ via C FFI
 
 ## System Architecture
 
 The system implements a hybrid architecture separating interface from computational core:
 
-- **Frontend (Rust)**: User interface and orchestration layer
+- **Frontend (Rust)**: User interface, orchestration, and web server (Axum)
 - **Backend (C++23)**: High-performance computational plugins
 - **Interface**: C FFI layer enabling cross-language communication
-
-## Core Functionality
-
-### FASTQ Parsing
-
-The FASTQ parser implements a streaming line-by-line parser with the following characteristics:
-
-- **Input format**: Standard FASTQ with four-line records (identifier, sequence, separator, quality)
-- **Data structures**: `Read` struct containing `id` (string), `sequence` (string), `quality` (string)
-- **Error handling**: Exception-based error propagation for file I/O failures
-- **Memory management**: Uses `std::string` for dynamic allocation; no pre-allocation strategy implemented
-
-### K-mer Indexing
-
-The k-mer index implements a hash-based indexing structure:
-
-- **K-mer definition**: Substrings of fixed length k (configurable, typically k=5..15)
-- **Data structure**: `std::unordered_map<std::string, std::vector<Match>>` mapping k-mers to match positions
-- **Match representation**: `Match` struct containing `read_id` (uint64_t) and `position` (uint64_t)
-- **Indexing algorithm**: For each read, extract all k-mers by sliding window, store position for each occurrence
-- **Performance characteristics**:
-  - Average lookup: O(1) hash table access
-  - Memory: Pre-reserves hash map buckets to reduce relocations
-  - Worst-case lookup: O(n) due to hash collisions
-- **Limitations**: No collision handling beyond std::unordered_map default behavior
-
-### Pattern Search
-
-The search API provides exact pattern matching:
-
-- **Algorithm**: Direct hash table lookup using query pattern as key
-- **Return value**: Pointer to vector of Match structures, nullptr if no matches
-- **Memory ownership**: Caller responsible for not modifying returned data; lifetime tied to index
-- **Complexity**: O(1) average case, O(n) worst case
-
-## Implementation Details
-
-### C++23 Features
-
-- **std::string_view**: Used for zero-copy string operations where applicable
-- **RAII**: Resource management through destructors (GenomicEngine, KmerIndex, FastqParser)
-- **SIMD infrastructure**: Headers included (`<immintrin.h>`) but implementation placeholder only
-- **Parallel execution**: Headers included (`<execution>`) but not utilized in current implementation
-
-### Performance Optimizations
-
-- **Hash map pre-allocation**: Buckets reserved during construction to minimize relocations
-- **Cache locality**: Data structures organized for sequential access patterns
-- **Memory allocation**: No allocations in hot path for index construction; allocation occurs during read parsing
-
-### FFI Interface
-
-The C FFI layer provides compatibility between Rust and C++:
-
-- **Opaque pointers**: `void*` handles for C++ objects (GenomicEngineHandle, MatchArrayHandle)
-- **Calling convention**: `extern "C"` for C-compatible linkage
-- **Platform-specific**: Windows DLL export/import macros for proper symbol visibility
-- **Memory management**: Manual destruction through explicit function calls (genomic_engine_destroy, genomic_engine_free_matches)
+- **Web UI**: HTML/JavaScript frontend with Plotly.js visualization
 
 ## Project Structure
 
 ```
 genomic_stream_engine/
-├── Cargo.toml              # Rust project configuration with feature flags
+├── Cargo.toml              # Rust project configuration
 ├── build.rs                # Build script for C++ library linking
-├── sample.fastq            # Test data
-├── src/
-│   ├── main.rs            # Rust CLI frontend
-│   ├── lib.rs             # Library crate interface
-│   └── ffi.rs             # FFI bindings and safe wrappers
-├── tests/
-│   └── integration_test.rs # Rust integration tests
-├── cpp_plugins/
+├── README.md               # This file
+├── LICENSE                 # MIT License
+├── CONTRIBUTING.md         # Contribution guidelines
+├── src/                    # Rust source code
+│   ├── main.rs            # CLI entry point
+│   ├── lib.rs             # Library interface
+│   └── ffi.rs             # FFI bindings
+├── web_ui/                 # Web UI components
+│   ├── backend/           # Axum web server
+│   │   ├── src/main.rs    # Server implementation
+│   │   └── Cargo.toml     # Backend dependencies
+│   └── frontend/          # HTML/JS frontend
+│       └── index.html     # Web interface
+├── cpp_plugins/            # C++ computational plugins
 │   ├── CMakeLists.txt     # C++ build configuration
 │   ├── include/           # C++ headers
-│   │   ├── genomic_data.h       # Data structures
-│   │   ├── fastq_parser.h       # FASTQ parser interface
-│   │   ├── kmer_index.h         # K-mer index interface
-│   │   ├── genomic_engine.h     # Engine interface
-│   │   └── ffi_interface.h      # C FFI interface
+│   │   ├── genomic_data.h
+│   │   ├── fastq_parser.h
+│   │   ├── kmer_index.h
+│   │   ├── genomic_engine.h
+│   │   └── ffi_interface.h
 │   └── src/               # C++ implementations
 │       ├── fastq_parser.cpp
 │       ├── kmer_index.cpp
 │       ├── genomic_engine.cpp
 │       └── ffi_interface.cpp
-├── cpp_tests/
-│   ├── CMakeLists.txt     # C++ test configuration
-│   ├── test_fastq_parser.cpp
-│   ├── test_kmer_index.cpp
-│   └── test_genomic_engine.cpp
-└── qt_gui/
-    ├── CMakeLists.txt     # Qt6 GUI build configuration
-    ├── main.cpp
-    ├── MainWindow.h
-    └── MainWindow.cpp
+├── cpp_tests/              # C++ unit tests
+├── data_generators/        # C++ data generation tools
+└── build/                  # Build output directory
 ```
 
 ## Quick Start
 
-### Build and Run Rust CLI Demo
+### Prerequisites
 
-```cmd
-build.bat
+- Rust 1.70+ (2021 edition)
+- C++23 compatible compiler (GCC 14+, Clang 18+, MSVC 2022)
+- CMake 3.20+
+- Node.js (for web UI development, optional)
+
+### Installation
+
+1. Clone the repository:
+```bash
+git clone https://github.com/yourusername/genomic_stream_engine.git
+cd genomic_stream_engine
 ```
 
-Or manually:
+2. Build the project:
 ```bash
-# Build C++ library first
+# Windows
+build.bat
+
+# Linux/macOS
+./build.sh
+```
+
+Or build manually:
+```bash
+# Build C++ library
 cd cpp_plugins
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 
-# Build Rust demo
+# Build Rust CLI
 cd ..
 cargo build --release --features cpp-ffi
-cargo run --release --features cpp-ffi
+
+# Build Web UI backend
+cd web_ui/backend
+cargo build --release
 ```
 
-### Build and Run Qt6 GUI
+### Running the Application
 
-**Important**: Ensure Qt6 is installed at `D:\work\Qt\6.7.0\msvc2019_64` and added to PATH.
-
-```cmd
-cd qt_gui
-cmake -B build -DQt6_DIR="D:\work\Qt\6.7.0\msvc2019_64\lib\cmake\Qt6" -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release
+**CLI Mode:**
+```bash
+cargo run --release --features cpp-ffi -- sample.fastq
 ```
 
-**Hints for Qt GUI:**
-- Use Release build configuration to avoid debug/release DLL mismatch issues
-- Qt debug DLLs have 'd' suffix (e.g., Qt6Cored.dll), release DLLs do not
-- Ensure `Qt6_DIR` points to the correct Qt installation (not vcpkg)
-- Copy required Qt DLLs to the executable directory:
-  - Qt6Core.dll, Qt6Gui.dll, Qt6Widgets.dll
-  - All other Qt6*.dll from Qt bin directory
-  - Platform plugins from Qt plugins/platforms to a `platforms` subdirectory
-- Copy `genomic_engine.dll` from `cpp_plugins/build/build` to executable directory
-- Copy `sample.fastq` to executable directory for testing
+**Web UI Mode:**
+```bash
+cd web_ui/backend
+cargo run --release
+```
 
-**Common Issues:**
-- **Exit code 1 with no output**: Usually indicates Qt DLL mismatch or missing dependencies
-- **"Engine is not initialized"**: Check that GenomicEngine constructor is not commented out
-- **DLL loading errors**: Verify all Qt DLLs and platform plugins are present and match the build type
+Then open http://localhost:3000 in your browser.
 
-## Build System
+## Usage
 
-### Prerequisites
-
-- Rust 2021 edition
-- C++23 compatible compiler (GCC 14+, Clang 18+, MSVC 2022)
-- CMake 3.20+
-- Qt6 (for GUI demo only)
-
-### Qt6 Installation
-
-Qt6 can be installed using the aqtinstall tool:
+### CLI Usage
 
 ```bash
-pip install aqtinstall
-aqt list-qt windows desktop --arch 6.7.0
-aqt install-qt windows desktop 6.7.0 win64_msvc2019_64 -O <installation_path>
+# Index a FASTQ file and search for patterns
+genomic_stream_engine sample.fastq --kmer-size 5 --pattern "ACGT"
+
+# Generate synthetic data
+cd data_generators
+./generator_cli.exe --type fastq --reads 1000 --length 150
 ```
 
-For example, to install to `D:\work\Qt`:
-```bash
-aqt install-qt windows desktop 6.7.0 win64_msvc2019_64 -O D:\work\Qt
-```
+### Web UI
 
-After installation, add the Qt bin directory to PATH:
-```cmd
-set PATH=%PATH%;D:\work\Qt\6.7.0\msvc2019_64\bin
-```
+1. Start the web server: `cd web_ui/backend && cargo run --release`
+2. Open http://localhost:3000
+3. Drag and drop FASTQ files to upload
+4. Select analysis plugins from the dropdown
+5. View results in interactive plots and tables
 
-Or in PowerShell:
-```powershell
-$env:PATH += ";D:\work\Qt\6.7.0\msvc2019_64\bin"
-```
+## API Documentation
 
-### Build Process
+### C++ Plugin API
 
-**Automated build (Windows):**
-```cmd
-build.bat
-```
+See the header files in `cpp_plugins/include/` for detailed documentation:
 
-**Manual build:**
-```bash
-cargo build --bin genomic_stream_engine --features cpp-ffi
-```
+- `genomic_data.h`: Core data structures (Read, Match)
+- `fastq_parser.h`: FASTQ file parsing
+- `kmer_index.h`: K-mer indexing and pattern matching
+- `genomic_engine.h`: Main processing engine
+- `ffi_interface.h`: C FFI bindings
 
-The build process:
-1. Compiles C++ plugins to shared library (DLL on Windows)
-2. Links Rust binary with C++ library via FFI
-3. Requires manual DLL placement in target directory for runtime
+### Web API
 
-**C++ unit tests:**
-```cmd
-build_cpp_tests.bat
-```
+The web server exposes the following REST endpoints:
 
-**Rust integration tests:**
-```bash
-cargo test --test integration_test
-```
+- `GET /health` - Health check
+- `GET /api/plugins` - List available plugins
+- `POST /api/upload` - Upload file for processing
+- `POST /api/generate/fastq` - Generate FASTQ data
+- `POST /api/generate/bam` - Generate BAM data
+- `POST /api/generate/vcf` - Generate VCF data
+- `POST /api/process/kmer` - K-mer analysis
+- `POST /api/process/coverage` - Coverage analysis
+- `POST /api/process/alignment` - Alignment analysis
+- `POST /api/process/variants` - Variant calling
+- `GET /api/jobs/:id` - Get job status
 
-## Algorithmic Complexity
+## Performance
 
 | Operation | Time Complexity | Space Complexity |
 |-----------|----------------|-------------------|
-| FASTQ parsing | O(n) where n is file size | O(m) where m is total read length |
-| K-mer indexing | O(m) where m is total read length | O(m) for all k-mers |
-| Pattern lookup | O(1) average, O(n) worst case | O(1) for result reference |
+| FASTQ parsing | O(n) | O(m) |
+| K-mer indexing | O(m) | O(m) |
+| Pattern lookup | O(1) avg, O(n) worst | O(1) |
 | Index construction | O(m) | O(m) |
 
-## Known Limitations
-
-- No SIMD implementation for pattern matching (infrastructure present, not utilized)
-- No parallel execution for indexing or searching
-- Hash-based index susceptible to collision attacks
-- No support for approximate matching or errors
-- Limited to exact k-mer matching only
-- Memory consumption scales linearly with total sequence length
+Where n = file size, m = total sequence length
 
 ## Testing
 
-**Unit tests (C++):**
-- FASTQ parser: File opening, read extraction, EOF handling
-- K-mer index: Construction, lookup, edge cases
-- Genomic engine: Integration of parser and index
+```bash
+# C++ unit tests
+cd cpp_tests
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+ctest
 
-**Integration tests (Rust):**
-- Project structure validation
-- File existence verification
-- Sample data integrity
+# Rust integration tests
+cargo test --test integration_test
+
+# Web UI tests
+cd web_ui/backend
+cargo test
+```
+
+## Contributing
+
+Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## Acknowledgments
+
+- Built with Rust, C++23, and Axum
+- Visualization powered by Plotly.js
+- Inspired by modern bioinformatics tools like BWA, Bowtie, and SAMtools
 
 ## Future Work
 
-- SIMD-accelerated pattern matching using AVX2 intrinsics
-- Parallel indexing using `std::execution::par`
-- Custom allocator for k-mer storage
-- Support for BAM/VCF formats
-- Approximate matching algorithms
-- Bloom filter for negative lookups
+- [ ] SIMD-accelerated pattern matching using AVX2
+- [ ] Parallel indexing with `std::execution::par`
+- [ ] Support for approximate matching
+- [ ] BAM/VCF format support
+- [ ] Bloom filter for negative lookups
+- [ ] Real-time streaming analysis
+- [ ] Docker containerization
+- [ ] Cloud deployment options

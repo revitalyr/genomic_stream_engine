@@ -16,11 +16,11 @@
       }
     },
     {
-      "name": "windows-msvc-debug",
+      "name": "msvc-debug",
       "inherits": "default",
       "displayName": "Windows MSVC Debug",
       "description": "Debug build using MSVC",
-      "generator": "Visual Studio 17 2022",
+      "generator": "Visual Studio 18 2026",
       "architecture": "x64",
       "binaryDir": "${sourceDir}/build/debug",
       "cacheVariables": {
@@ -37,7 +37,7 @@
       }
     },
     {
-      "name": "windows-msvc-release",
+      "name": "msvc-release",
       "inherits": "default",
       "displayName": "Windows MSVC Release",
       "description": "Release build using MSVC",
@@ -161,13 +161,13 @@
   ],
   "buildPresets": [
     {
-      "name": "windows-msvc-debug",
-      "configurePreset": "windows-msvc-debug",
+      "name": "msvc-debug",
+      "configurePreset": "msvc-debug",
       "configuration": "Debug"
     },
     {
-      "name": "windows-msvc-release",
-      "configurePreset": "windows-msvc-release",
+      "name": "msvc-release",
+      "configurePreset": "msvc-release",
       "configuration": "Release"
     },
     {
@@ -204,9 +204,9 @@
       }
     },
     {
-      "name": "windows-msvc-debug",
+      "name": "msvc-debug",
       "inherits": "default",
-      "configurePreset": "windows-msvc-debug",
+      "configurePreset": "msvc-debug",
       "configuration": "Debug"
     },
     {

@@ -324,17 +324,25 @@
         async function handleFiles(files) {
             for (const file of files) {
                 updateStatus(`Uploading ${file.name}...`);
-                
-                const formData = new FormData();
-                formData.append('file', file);
-                
+
                 try {
+                    console.log('Starting upload to /api/upload');
                     const response = await fetch('/api/upload', {
                         method: 'POST',
-                        body: formData
+                        headers: {
+                            'x-filename': file.name
+                        },
+                        body: file
                     });
+                    console.log('Response received:', response.status);
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+
                     const result = await response.json();
-                    
+                    console.log('Response data:', result);
+
                     if (result.success) {
                         addUploadedFile(file.name, result.data.job_id);
                         updateStatus(`Uploaded ${file.name}`);
@@ -343,6 +351,7 @@
                     }
                 } catch (err) {
                     updateStatus(`Error uploading ${file.name}: ${err.message}`);
+                    console.error('Upload error:', err);
                 }
             }
         }

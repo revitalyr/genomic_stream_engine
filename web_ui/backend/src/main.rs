@@ -1,10 +1,11 @@
 use anyhow::Result;
 use axum::{
-    extract::{Multipart, Path, Query, State},
-    http::StatusCode,
+    extract::{Path, State},
     response::{IntoResponse, Json},
     routing::{get, post},
     Router,
+    body::Body,
+    http::{HeaderMap, StatusCode},
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -15,7 +16,8 @@ use tokio::fs;
 use tokio::io::AsyncWriteExt;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::services::ServeDir;
-use tracing::{info, warn, error};
+use tower_http::limit::RequestBodyLimitLayer;
+use tracing::{info, error};
 use uuid::Uuid;
 
 mod plugin_api;
@@ -128,6 +130,7 @@ async fn main() -> Result<()> {
         .route("/api/jobs/:id", get(get_job_status))
         // Serve static files (frontend)
         .fallback_service(ServeDir::new("../frontend"))
+        .layer(RequestBodyLimitLayer::new(1024 * 1024 * 1024)) // 1GB limit
         .layer(cors)
         .layer(tower_http::trace::TraceLayer::new_for_http())
         .with_state(app_state);
@@ -202,54 +205,77 @@ async fn get_plugin(
 
 async fn upload_file(
     State(state): State<Arc<AppState>>,
-    mut multipart: Multipart,
+    headers: HeaderMap,
+    body: Body,
 ) -> impl IntoResponse {
-    let mut file_path = None;
-    let mut original_name = None;
-    
-    while let Some(mut field) = multipart.next_field().await.unwrap() {
-        let name = field.name().unwrap_or("unknown").to_string();
-        
-        if name == "file" {
-            original_name = field.file_name().map(|s| s.to_string());
-            
-            // Generate unique filename
-            let id = Uuid::new_v4().to_string();
-            let ext = original_name
-                .as_ref()
-                .and_then(|n| n.rfind('.').map(|i| &n[i..]))
-                .unwrap_or("");
-            
-            let filename = format!("{}{}", id, ext);
-            let filepath = state.uploads_dir.join(&filename);
-            
-            // Write file
-            let data = field.bytes().await.unwrap();
-            let mut file = fs::File::create(&filepath).await.unwrap();
-            file.write_all(&data).await.unwrap();
-            
-            file_path = Some(filepath);
-        }
-    }
-    
-    match file_path {
-        Some(path) => {
+    info!("Starting file upload (raw streaming)");
+
+    // Get filename from header
+    let filename = headers
+        .get("x-filename")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("upload.bin")
+        .to_string();
+
+    let id = Uuid::new_v4().to_string();
+    let ext = filename.rfind('.').map(|i| &filename[i..]).unwrap_or("");
+    let dest_filename = format!("{}{}", id, ext);
+    let filepath = state.uploads_dir.join(&dest_filename);
+
+    info!("Streaming upload to: {}", dest_filename);
+
+    // Stream body to file
+    match fs::File::create(&filepath).await {
+        Ok(mut file) => {
+            let mut body_stream = body.into_data_stream();
+            let mut total_bytes = 0u64;
+            use futures_util::StreamExt;
+
+            while let Some(chunk_result) = body_stream.next().await {
+                match chunk_result {
+                    Ok(chunk) => {
+                        if let Err(e) = file.write_all(&chunk).await {
+                            error!("Failed to write chunk: {}", e);
+                            return Json(ApiResponse {
+                                success: false,
+                                data: None,
+                                error: Some(format!("Failed to write file: {}", e)),
+                            });
+                        }
+                        total_bytes += chunk.len() as u64;
+                    }
+                    Err(e) => {
+                        error!("Failed to read chunk: {}", e);
+                        return Json(ApiResponse {
+                            success: false,
+                            data: None,
+                            error: Some(format!("Failed to read body: {}", e)),
+                        });
+                    }
+                }
+            }
+
+            info!("File uploaded successfully: {} ({} bytes)", dest_filename, total_bytes);
+
             let job_id = Uuid::new_v4().to_string();
             Json(ApiResponse {
                 success: true,
                 data: Some(serde_json::json!({
                     "job_id": job_id,
-                    "file_path": path.to_string_lossy(),
-                    "original_name": original_name,
+                    "file_path": filepath.to_string_lossy(),
+                    "original_name": filename,
                 })),
                 error: None,
             })
         }
-        None => Json(ApiResponse {
-            success: false,
-            data: None,
-            error: Some("No file uploaded".to_string()),
-        }),
+        Err(e) => {
+            error!("Failed to create file: {}", e);
+            Json(ApiResponse {
+                success: false,
+                data: None,
+                error: Some(format!("Failed to create file: {}", e)),
+            })
+        }
     }
 }
 
