@@ -3,26 +3,10 @@
 
 cmake_minimum_required(VERSION 3.20)
 
-# Include directories
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../cpp_plugins/include)
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../cpp_plugins/seqan_kmer/include)
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../data_generators/include)
-
 # Source files for the library under test
-# Note: Some original files use C++20 modules which may not be fully supported
-# We focus on testing the new plugin API and data generators
+# Note: We link with genomic_engine library instead of recompiling sources to avoid ODR violations
+# Data generators are still compiled directly for testing
 set(LIBRARY_SOURCES
-    # Module-based files excluded for now:
-    # ../cpp_plugins/src/fastq_parser.cpp
-    # ../cpp_plugins/src/kmer_index.cpp
-    # ../cpp_plugins/src/genomic_engine.cpp
-    # ../cpp_plugins/src/ffi_interface.cpp
-    
-    # SeqAn3-based FASTQ parser and k-mer index
-    # Enabled for clang++ which has proper C++23 ranges support
-    ../cpp_plugins/seqan_kmer/src/seqan_fastq_parser.cpp
-    ../cpp_plugins/seqan_kmer/src/robin_kmer_index.cpp
-    
     # Data generators (for testing)
     ../data_generators/src/fastq_generator.cpp
     ../data_generators/src/vcf_generator.cpp
@@ -30,16 +14,21 @@ set(LIBRARY_SOURCES
 )
 
 # Test source files
-# Note: Excluding test_fastq_parser.cpp, test_kmer_index.cpp, test_genomic_engine.cpp
-# as they depend on module-based sources
 set(TEST_SOURCES
     test_main.cpp
+    test_fastq_parser.cpp
+    test_kmer_index.cpp
+    test_genomic_engine.cpp
     test_plugin_api.cpp
     test_data_generators.cpp
     test_vcf_generator.cpp
     test_bam_generator.cpp
-    test_seqan_fastq.cpp
 )
+
+# Add SeqAn3-specific tests only if SeqAn3 is available
+if(TARGET seqan3::seqan3)
+    list(APPEND TEST_SOURCES test_seqan_fastq.cpp)
+endif()
 
 # Create test executable
 add_executable(genomic_tests
@@ -49,10 +38,10 @@ add_executable(genomic_tests
 
 # C++23 standard required for SeqAn3
 target_compile_features(genomic_tests PRIVATE cxx_std_23)
+
+# Disable LTO for tests to avoid linking issues
 set_target_properties(genomic_tests PROPERTIES
-    CXX_STANDARD 23
-    CXX_STANDARD_REQUIRED ON
-    CXX_EXTENSIONS OFF
+    INTERPROCEDURAL_OPTIMIZATION FALSE
 )
 
 # MSVC-specific: Enable proper __cplusplus macro and C++23 support
@@ -63,8 +52,16 @@ if(MSVC)
     )
 endif()
 
+# Target-based include directories
+target_include_directories(genomic_tests PRIVATE
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../cpp_plugins/include>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../cpp_plugins/seqan_kmer/include>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../data_generators/include>
+)
+
 # Link dependencies
 target_link_libraries(genomic_tests PRIVATE 
+    genomic_engine
     Catch2::Catch2WithMain
     nlohmann_json::nlohmann_json
 )

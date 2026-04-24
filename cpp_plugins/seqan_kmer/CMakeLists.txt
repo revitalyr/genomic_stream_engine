@@ -1,9 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(seqan_kmer_plugin VERSION 0.1.0 LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 23)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
+# C++ Standard is inherited from parent
 
 # SeqAn3 should be available from parent CMake via FetchContent
 # If not, try to find it
@@ -25,21 +23,6 @@ else()
     add_compile_definitions(GENOMIC_PLUGIN_EXPORTS)
 endif()
 
-# Include directories
-include_directories(
-    ${CMAKE_CURRENT_SOURCE_DIR}/../include
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../data_generators/include
-)
-
-# Link SeqAn3 if available
-if(TARGET seqan3::seqan3)
-    target_link_libraries(seqan_kmer PRIVATE seqan3::seqan3)
-elseif(SeqAn3_FOUND)
-    target_include_directories(seqan_kmer PRIVATE ${SeqAn3_INCLUDE_DIRS})
-    target_compile_features(seqan_kmer PRIVATE cxx_std_20)
-endif()
-
 # Source files
 set(SOURCES
     src/seqan_kmer_plugin.cpp
@@ -49,6 +32,21 @@ set(SOURCES
 
 # Create shared library (plugin)
 add_library(seqan_kmer SHARED ${SOURCES})
+
+# Target-based include directories
+target_include_directories(seqan_kmer PRIVATE
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../../data_generators/include>
+)
+
+# Link SeqAn3 if available
+if(TARGET seqan3::seqan3)
+    target_link_libraries(seqan_kmer PRIVATE seqan3::seqan3)
+elseif(SeqAn3_FOUND)
+    target_include_directories(seqan_kmer PRIVATE ${SeqAn3_INCLUDE_DIRS})
+    target_compile_features(seqan_kmer PRIVATE cxx_std_23)
+endif()
 
 # Link libraries
 if(TARGET ZLIB::ZLIB)

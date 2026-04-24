@@ -17,13 +17,15 @@ else()
     add_compile_definitions(GENOMIC_PLUGIN_EXPORTS)
 endif()
 
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../include)
+add_library(htslib_coverage SHARED src/coverage_plugin.cpp)
+
+target_include_directories(htslib_coverage PRIVATE
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include>
+)
 
 if(HTSlib_FOUND)
-    include_directories(${HTSlib_INCLUDE_DIRS})
+    target_include_directories(htslib_coverage PRIVATE ${HTSlib_INCLUDE_DIRS})
 endif()
-
-add_library(htslib_coverage SHARED src/coverage_plugin.cpp)
 
 # Link nlohmann/json
 if(TARGET nlohmann_json::nlohmann_json)

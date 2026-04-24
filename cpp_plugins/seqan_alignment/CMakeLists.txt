@@ -12,9 +12,11 @@ else()
     add_compile_definitions(GENOMIC_PLUGIN_EXPORTS)
 endif()
 
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../include)
-
 add_library(seqan_alignment SHARED src/alignment_plugin.cpp)
+
+target_include_directories(seqan_alignment PRIVATE
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include>
+)
 
 # Link nlohmann/json
 if(TARGET nlohmann_json::nlohmann_json)

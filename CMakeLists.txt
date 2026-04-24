@@ -29,33 +29,21 @@ message(STATUS "BUILD_ON_WSL = ${BUILD_ON_WSL}")
 # ============================================================================
 # C++20 modules are now enabled on all platforms
 # ============================================================================
+# Essential for SeqAn3 FetchContent success on Windows
 set(SEQAN3_DISABLE_COMPILER_CHECK ON CACHE BOOL "Disable SeqAn3 compiler check")
-
+set(SEQAN3_BUILD_TESTS OFF CACHE BOOL "Disable SeqAn3 internal tests")
+set(SEQAN3_BUILD_EXAMPLES OFF CACHE BOOL "Disable SeqAn3 internal examples")
+set(SEQAN3_VERBOSE_CONFIG OFF CACHE BOOL "Minimize SeqAn3 config output")
 
 # ============================================================================
-# Clean up flags based on platform
+# Clean up flags based on platform using target properties
 # ============================================================================
 if(BUILD_ON_WSL)
-    message(STATUS "WSL detected — removing MSVC flags")
-    foreach(flag_var
-        CMAKE_CXX_FLAGS CMAKE_CXX_FLAGS_DEBUG CMAKE_CXX_FLAGS_RELEASE
-        CMAKE_CXX_FLAGS_MINSIZEREL CMAKE_CXX_FLAGS_RELWITHDEBINFO)
-        string(REPLACE "/experimental:module" "" ${flag_var} "${${flag_var}}")
-        string(REPLACE "/fmodules" "" ${flag_var} "${${flag_var}}")
-        string(REPLACE "/std:c++latest" "" ${flag_var} "${${flag_var}}")
-    endforeach()
-    # Force C++20 for SeqAn3 compatibility in WSL
-    set(CMAKE_CXX_STANDARD 20)
+    message(STATUS "WSL detected — using GCC/Clang flags")
+    # C++ standard will be set uniformly below
 elseif(BUILD_ON_WINDOWS)
-    message(STATUS "Windows detected — removing GCC/Clang flags")
-    foreach(flag_var
-        CMAKE_CXX_FLAGS CMAKE_CXX_FLAGS_DEBUG CMAKE_CXX_FLAGS_RELEASE
-        CMAKE_CXX_FLAGS_MINSIZEREL CMAKE_CXX_FLAGS_RELWITHDEBINFO)
-        string(REPLACE "-fPIC" "" ${flag_var} "${${flag_var}}")
-        string(REPLACE "-fmodules" "" ${flag_var} "${${flag_var}}")
-        string(REPLACE "-stdlib=libc++" "" ${flag_var} "${${flag_var}}")
-        string(REPLACE "-fmodules-ts" "" ${flag_var} "${${flag_var}}")
-    endforeach()
+    message(STATUS "Windows detected — using MSVC/clang-cl flags")
+    # C++ standard will be set uniformly below
 endif()
 
 # ============================================================================
@@ -72,48 +60,39 @@ option(GSE_USE_SYSTEM_DEPS "Prefer system-installed dependencies" OFF)
 option(BUILD_PLUGINS_ONLY "Build only C++ plugins (for WSL cross-compilation)" OFF)
 
 # ============================================================================
-# C++ Standard
+# C++ Standard & Global Compiler Config
 # ============================================================================
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Ensure internal checks (try_compile) use the correct standard and runtime
+if(MSVC)
+    set(CMAKE_TRY_COMPILE_PLATFORM_VARIABLES CMAKE_CXX_STANDARD)
+    cmake_policy(SET CMP0091 NEW) # Use MSVC_RUNTIME_LIBRARY property
+endif()
+
 # Export compile commands for IDE support
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# ============================================================================
-# Output directories
-# ============================================================================
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
-set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
-
-# ============================================================================
-# Include dependency management
-# ============================================================================
-list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
-include(Dependencies)
-
-# ============================================================================
-# Compiler warnings and flags
-# ============================================================================
 # Detect clang-cl (Clang on Windows)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND MSVC)
     message(STATUS "Using clang-cl for C++23 support")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Xclang -fcxx-exceptions")
     add_compile_options(/W4)
-    # Enable standard C++23 ranges
     add_compile_options(/std:c++latest)
-    
+
     if(CMAKE_BUILD_TYPE STREQUAL "Release")
         add_compile_options(/O2)
     endif()
 elseif(MSVC)
-    add_compile_options(/W4 /permissive-)
+    # Essential flags for SeqAn3 and modern C++ on MSVC
+    add_compile_options(/W4 /permissive- /Zc:__cplusplus /utf-8)
+    
     # Disable specific warnings for C++23 features
     add_compile_options(/wd5054)  # Deprecated bitwise operations
     add_compile_options(/wd5204)  # Class with virtual functions but no virtual destructor
-    
+
     if(CMAKE_BUILD_TYPE STREQUAL "Release")
         add_compile_options(/O2 /GL)
         add_link_options(/LTCG)
@@ -121,12 +100,7 @@ elseif(MSVC)
 else()
     add_compile_options(-Wall -Wextra -Wpedantic)
     add_compile_options(-Wno-unused-parameter -Wno-unused-variable)
-    
-    if(CMAKE_BUILD_TYPE STREQUAL "Release")
-        add_compile_options(-O3 -march=native -flto)
-        add_link_options(-flto)
-    endif()
-    
+
     # Sanitizers for Debug builds
     if(CMAKE_BUILD_TYPE STREQUAL "Debug")
         option(GSE_ENABLE_SANITIZERS "Enable address and UB sanitizers" OFF)
@@ -138,9 +112,17 @@ else()
 endif()
 
 # ============================================================================
-# Dependencies - nlohmann/json (required)
+# Link Time Optimization (LTO) for Release builds
 # ============================================================================
-fetch_nlohmann_json()
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)
+    message(STATUS "Link Time Optimization (LTO) enabled for Release builds")
+endif()
+
+# ============================================================================
+# Load FetchContent helpers
+# ============================================================================
+include(cmake/FetchDependencies.cmake)
 
 # ============================================================================
 # Dependencies - SeqAn3 (optional but recommended)
@@ -148,6 +130,11 @@ fetch_nlohmann_json()
 if(GSE_USE_SEQAN3)
     fetch_seqan3()
 endif()
+
+# ============================================================================
+# Dependencies - nlohmann/json (required)
+# ============================================================================
+fetch_nlohmann_json()
 
 # ============================================================================
 # Dependencies - Catch2 v3 (for tests)
@@ -201,30 +188,6 @@ if(GSE_BUILD_GUI)
     endif()
 endif()
 
-# ============================================================================
-# Demo application (Traditional parser)
-# ============================================================================
-find_package(Threads REQUIRED)
-
-add_executable(demo_simple
-    demo/demo_simple.cpp
-    cpp_plugins/src/fastq_parser.cpp
-    cpp_plugins/src/kmer_index.cpp
-    cpp_plugins/src/genomic_engine.cpp
-)
-target_include_directories(demo_simple PRIVATE
-    cpp_plugins/include
-)
-target_link_libraries(demo_simple PRIVATE
-    Threads::Threads
-    ZLIB::ZLIB
-)
-target_compile_features(demo_simple PRIVATE cxx_std_20)
-
-set_target_properties(demo_simple PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
-)
-message(STATUS "Demo: demo_simple enabled")
 
 # ============================================================================
 # Print configuration summary
@@ -302,6 +265,26 @@ endif()
 if(GSE_BUILD_TESTS AND NOT BUILD_PLUGINS_ONLY)
     add_subdirectory(cpp_tests)
 endif()
+
+# ============================================================================
+# Demo application (Traditional parser)
+# ============================================================================
+# Must be after add_subdirectory(cpp_plugins) to link with genomic_engine
+find_package(Threads REQUIRED)
+
+add_executable(demo_simple
+    demo/demo_simple.cpp
+)
+target_link_libraries(demo_simple PRIVATE
+    genomic_engine
+    Threads::Threads
+)
+target_compile_features(demo_simple PRIVATE cxx_std_23)
+
+set_target_properties(demo_simple PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+message(STATUS "Demo: demo_simple enabled")
 
 # ============================================================================
 # Install configuration

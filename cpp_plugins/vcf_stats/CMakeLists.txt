@@ -12,9 +12,11 @@ else()
     add_compile_definitions(GENOMIC_PLUGIN_EXPORTS)
 endif()
 
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../include)
-
 add_library(vcf_stats SHARED src/vcf_stats_plugin.cpp)
+
+target_include_directories(vcf_stats PRIVATE
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include>
+)
 
 # Link nlohmann/json
 if(TARGET nlohmann_json::nlohmann_json)
